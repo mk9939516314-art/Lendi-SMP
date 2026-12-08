@@ -1,0 +1,88 @@
+name: Download Official Paper 26.3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download latest stable Paper 26.3 from PaperMC
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import urllib.request
+          import zipfile
+
+          version = "26.3"
+          api = f"https://fill.papermc.io/v3/projects/paper/versions/{version}/builds"
+          headers = {
+              "User-Agent": "Lendi-SMP-Paper-Downloader/1.0",
+              "Accept": "application/json",
+          }
+          req = urllib.request.Request(api, headers=headers)
+          with urllib.request.urlopen(req, timeout=45) as response:
+              builds = json.load(response)
+
+          if not isinstance(builds, list):
+              raise SystemExit(f"Unexpected PaperMC API response: {builds!r}")
+
+          stable = [
+              b for b in builds
+              if b.get("channel") == "STABLE"
+              and b.get("downloads", {}).get("server:default", {}).get("url")
+          ]
+          if not stable:
+              raise SystemExit(f"No official STABLE Paper build found for Minecraft {version}.")
+
+          build = max(stable, key=lambda b: int(b["id"]))
+          download = build["downloads"]["server:default"]
+          expected = download.get("checksums", {}).get("sha256")
+          if not expected or len(expected) != 64:
+              raise SystemExit("PaperMC did not provide a SHA-256 checksum.")
+
+          filename = download.get("name") or f"paper-{version}-{build['id']}.jar"
+          req = urllib.request.Request(download["url"], headers={"User-Agent": headers["User-Agent"]})
+          with urllib.request.urlopen(req, timeout=180) as response:
+              jar = response.read()
+
+          actual = hashlib.sha256(jar).hexdigest()
+          if actual.lower() != expected.lower():
+              raise SystemExit(f"SHA-256 mismatch: expected {expected}, got {actual}")
+
+          with zipfile.ZipFile(__import__("io").BytesIO(jar)) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Downloaded JAR failed ZIP integrity test: {bad}")
+              if not any(name.startswith("META-INF/") for name in archive.namelist()):
+                  raise SystemExit("Downloaded file does not look like a Java JAR.")
+
+          with open(filename, "wb") as output:
+              output.write(jar)
+          with open("PAPER-BUILD-INFO.txt", "w", encoding="utf-8") as output:
+              output.write(
+                  f"Project: PaperMC Paper\\nMinecraft: {version}\\n"
+                  f"Channel: {build['channel']}\\nBuild: {build['id']}\\n"
+                  f"File: {filename}\\nSHA-256: {actual}\\n"
+                  "Source: official PaperMC Fill API v3\\n"
+              )
+          print(f"Downloaded and verified official Paper {version} build {build['id']}")
+          print(f"File: {filename} ({len(jar):,} bytes)")
+          print(f"SHA-256: {actual}")
+          PY
+
+      - name: Upload verified JAR as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-paper-26.3
+          path: |
+            paper-26.3-*.jar
+            PAPER-BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 7
