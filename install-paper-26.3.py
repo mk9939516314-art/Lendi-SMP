@@ -4,7 +4,6 @@ This is deliberately standalone: it does not import or modify mcsetup.py.
 """
 import json
 import os
-import socket
 import sys
 import time
 import urllib.error
@@ -87,7 +86,9 @@ def wait_offline(server_id):
 
 
 def get_file_url(server_id, endpoint, file_name):
-    path = f"/servers/{server_id}/files/{endpoint}?file=" + urllib.parse.quote(file_name, safe="")
+    path = f"/servers/{server_id}/files/{endpoint}"
+    if endpoint != "upload":
+        path += "?file=" + urllib.parse.quote(file_name, safe="")
     result = api(path)
     return result.get("attributes", {}).get("url")
 
