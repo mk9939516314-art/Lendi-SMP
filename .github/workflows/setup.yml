@@ -1,0 +1,35 @@
+name: Server setup
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = sirf connection test. install = poora setup (server band hoga, 'lobby' folder replace hoga)"
+        type: choice
+        options: [check, install]
+        default: check
+      confirm:
+        description: "Backup le liya hai aur Minecraft EULA manzoor hai"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: server-setup
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Install ke liye confirm zaroori hai
+        if: inputs.mode == 'install' && !inputs.confirm
+        run: |
+          echo "Confirm box tick karke dobara chalao."
+          exit 1
+      - run: python -u mcsetup.py
+        env:
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
+          MODE: ${{ inputs.mode }}
