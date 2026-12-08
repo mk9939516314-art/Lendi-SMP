@@ -82,7 +82,7 @@ def paper_download():
 
 
 def find_server():
-    data = api("/?per_page=100")
+    data = api("?include=allocations&per_page=100")
     matches = []
     for item in data.get("data", []):
         attrs = item.get("attributes", {})
@@ -162,7 +162,7 @@ def main():
     old_jar = download_server_file(server_id, TARGET_JAR)
     validate_jar(old_jar, f"Existing {TARGET_JAR}")
     old_hash = sha256(old_jar)
-    backup_name = TARGET_JAR + ".backup-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup_name = TARGET_JAR + ".backup-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     print(f"Existing JAR verified ({len(old_jar):,} bytes, SHA-256 {old_hash}).")
 
     current = state(server_id)
