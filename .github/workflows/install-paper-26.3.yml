@@ -20,7 +20,7 @@ jobs:
   install:
     if: inputs.confirm
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,8 +33,8 @@ jobs:
       - name: Validate installer syntax
         run: python -m py_compile install-paper-26.3.py
 
-      - name: Install stable Paper 26.3
+      - name: Install official stable Paper 26.3 through the existing panel API flow
         env:
           PANEL_KEY: ${{ secrets.PANEL_KEY }}
           SERVER_JARFILE: server.jar
-        run: python install-paper-26.3.py
+        run: python -u install-paper-26.3.py
