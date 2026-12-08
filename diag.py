@@ -33,12 +33,19 @@ def show(p, grep=None, limit=200):
 
 if __name__ == "__main__":
     connect()
-    print("state:", m.state())
-    tree("/", 1)
-    for w in ("lobby", "survival", "lifesteal", "bedwars", "pvp", "world"):
-        tree("/" + w, 4)
-    tree("/plugins", 1)
-    show("/server.properties")
-    show("/plugins/Geyser-Spigot/config.yml", r"^[a-z]|port|auth-type|transport|advertise|mode:")
-    show("/plugins/Multiverse-Core/worlds.yml", r"^\S|environment|generator|auto-load")
-    show("/logs/latest.log", r"WARN|ERROR|Exception|Caused|level stem|PlaceholderAPI|BentoBox|npc|world|Geyser|Duels|DeluxeMenus|issued|joined|left the", 250)
+    tree("/plugins/FancyNpcs", 2); tree("/plugins/EzLifesteal", 2); tree("/plugins/BedWars", 3); tree("/plugins/BentoBox", 2)
+    show("/plugins/FancyNpcs/npcs.yml", limit=150)
+    for n, isfile, _ in ls("/plugins/EzLifesteal"):
+        if isfile and n.endswith(".yml") and "world" in n: show("/plugins/EzLifesteal/" + n)
+    show("/plugins/EzLifesteal/config.yml", r"world|^\S")
+    show("/plugins/Multiverse-Core/config.yml", r"spawn|join|destination")
+    import urllib.request
+    for u in ["https://api.github.com/repos/ScreamingSandals/BedWars/releases?per_page=3",
+              "https://hangar.papermc.io/api/v1/projects/ScreamingBedWars/versions?limit=3&platform=PAPER",
+              "https://api.modrinth.com/v2/project/viabackwards/version?loaders=%5B%22paper%22%5D"]:
+        try:
+            d = json.loads(m.http(u))
+            if "github" in u: print([(r["tag_name"], [a["browser_download_url"] for a in r["assets"]]) for r in d])
+            elif "hangar" in u: print([(r["name"], r["downloads"].get("PAPER")) for r in d["result"]])
+            else: print("viabackwards", d[0]["version_number"])
+        except Exception as e: print(u, e)
