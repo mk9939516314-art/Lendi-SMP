@@ -1,30 +1,40 @@
 name: Install Paper 26.3
+
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "I have backed up my server and want to replace server.jar with stable Paper 26.3"
+        description: "I have made a full server/world backup and authorize replacing the server JAR"
         type: boolean
         required: true
         default: false
+
 permissions:
   contents: read
+
 concurrency:
   group: paper-26-3-install
   cancel-in-progress: false
+
 jobs:
   install:
     if: inputs.confirm
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate installer syntax
+        run: python -m py_compile install-paper-26.3.py
+
       - name: Install stable Paper 26.3
         env:
           PANEL_KEY: ${{ secrets.PANEL_KEY }}
-        run: |
-          python - <<'PY'
-          import urllib.request
-          url = "https://raw.githubusercontent.com/mk9939516314-art/Lendi-SMP/main/install-paper-26.3.py"
-          urllib.request.urlretrieve(url, "install-paper-26.3.py")
-          PY
-          python install-paper-26.3.py
+          SERVER_JARFILE: server.jar
+        run: python install-paper-26.3.py
