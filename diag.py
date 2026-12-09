@@ -33,16 +33,13 @@ def show(p, grep=None, limit=200):
 
 if __name__ == "__main__":
     connect()
-    print("state", m.state())
-    tree("/world/dimensions", 3); tree("/logs", 1)
-    show("/server.properties", r"^(level|server-port)")
-    show("/logs/latest.log", r"lobby|mv import|VoidGen|Multiverse|ERROR|Exception|Stopping|Done \(|crash|Failed", 80)
     import gzip
-    old = sorted(n for n, f, s in ls("/logs") if n.endswith(".gz"))[-4:]
-    for n in old:
-        try:
-            url = json.loads(m.api(m.s("/files/download?file=" + m.q("/logs/" + n))))["attributes"]["url"]
-            t = gzip.decompress(m.http(url)).decode("utf8", "replace")
-            print("=====", n)
-            print("\n".join([l[:260] for l in t.splitlines() if re.search(r"lobby|issued server command: /mv|\[Multiverse|VoidGen|import|ERROR|Exception|Caused by|Done \(", l, re.I)][:40]))
-        except Exception as e: print(n, e)
+    url = json.loads(m.api(m.s("/files/download?file=" + m.q("/logs/2026-12-09-3.log.gz"))))["attributes"]["url"]
+    L = gzip.decompress(m.http(url)).decode("utf8", "replace").splitlines()
+    i = next(i for i, l in enumerate(L) if "Starting import of world" in l)
+    print("\n".join(l[:300] for l in L[i-2:i+60]))
+    j = next((i for i, l in enumerate(L) if "NoClassDefFoundError" in l), None)
+    if j: print("-----"); print("\n".join(l[:300] for l in L[j-5:j+3]))
+    print("-----"); print("\n".join(l[:300] for l in L if re.search(r"bedwars|duels|deluxemenus|npc|bentobox\].*(error|warn)", l, re.I) and "issued" not in l and "> " not in l)[:6000])
+    show("/logs/latest.log", r"bedwars|\[bw|\[duels|deluxemenus|fancynpcs|arena|kit", 40)
+    show("/plugins/Duels/lobby.json"); show("/plugins/Multiverse-Core/worlds.yml", r"^\S|environment|generator:")
