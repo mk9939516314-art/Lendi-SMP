@@ -1,0 +1,19 @@
+name: sftp
+on:
+  workflow_dispatch:
+    inputs:
+      script: {description: script, default: sftp_test.py}
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install paramiko pyyaml
+      - run: python -u "${{ inputs.script }}"
+        env:
+          SFTP_KEY: ${{ secrets.SFTP_KEY }}
