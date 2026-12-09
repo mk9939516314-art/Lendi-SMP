@@ -32,12 +32,4 @@ def show(p, grep=None, limit=200):
     print("\n".join(lines[-limit:]))
 
 if __name__ == "__main__":
-    connect()
-    tree("/plugins/PrismSpawn", 3)
-    for n, f, sz in ls("/plugins/PrismSpawn"):
-        if f and n.endswith((".yml", ".json")) and sz < 30000: show("/plugins/PrismSpawn/" + n, None, 120)
-    show("/plugins/Essentials/config.yml", r"spawn|respawn|newbies|teleport-safety|gamemode")
-    show("/plugins/Multiverse-Core/config.yml", r"join|spawn")
-    show("/plugins/EzLifesteal/lifesteal-core.yml", r"heart|default|max|min", 40)
-    tree("/plugins/EzLifesteal", 2)
-    show("/logs/latest.log", r"PrismSpawn|Lifesteal\]|join", 25)
+    connect(); print("STATE", m.state())
