@@ -34,7 +34,15 @@ def show(p, grep=None, limit=200):
 if __name__ == "__main__":
     connect()
     print("state", m.state())
-    tree("/", 1); tree("/plugins", 1); tree("/lobby/dimensions/minecraft", 1); tree("/plugins/BentoBox/addons", 1)
-    show("/server.properties", r"^(level|server-port|online|gamemode|white|max-players)")
-    show("/plugins/Multiverse-Core/worlds.yml", r"^\S|environment|generator")
-    show("/logs/latest.log", r"WARN|ERROR|Disabling|Done \(|Geyser\]|BentoBox\]", 90)
+    tree("/world/dimensions", 3); tree("/logs", 1)
+    show("/server.properties", r"^(level|server-port)")
+    show("/logs/latest.log", r"lobby|mv import|VoidGen|Multiverse|ERROR|Exception|Stopping|Done \(|crash|Failed", 80)
+    import gzip
+    old = sorted(n for n, f, s in ls("/logs") if n.endswith(".gz"))[-4:]
+    for n in old:
+        try:
+            url = json.loads(m.api(m.s("/files/download?file=" + m.q("/logs/" + n))))["attributes"]["url"]
+            t = gzip.decompress(m.http(url)).decode("utf8", "replace")
+            print("=====", n)
+            print("\n".join([l[:260] for l in t.splitlines() if re.search(r"lobby|issued server command: /mv|\[Multiverse|VoidGen|import|ERROR|Exception|Caused by|Done \(", l, re.I)][:40]))
+        except Exception as e: print(n, e)
