@@ -1,0 +1,89 @@
+name: Panel Console Connection Test
+
+on:
+  push:
+    paths:
+      - ".github/workflows/panel-console-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  console-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send harmless test message to Minecraft console
+        env:
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
+        run: |
+          python -u - <<'PY'
+          import json, os, sys, time, urllib.request, urllib.error
+
+          panel = "https://panel.skilloraclouds.com"
+          port = 25589
+          key = os.environ.get("PANEL_KEY", "").strip()
+          if not key:
+              sys.exit("FAIL: GitHub secret PANEL_KEY is missing or empty.")
+
+          def api(path, method="GET", body=None):
+              headers = {
+                  "Authorization": "Bearer " + key,
+                  "Accept": "application/json",
+                  "User-Agent": "redshot-mcsetup/1.0"
+              }
+              data = json.dumps(body).encode() if body is not None else None
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(panel + "/api/client" + path,
+                                           data=data, method=method, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  return response.read()
+
+          print("TEST 1: Connecting to Pterodactyl Client API...", flush=True)
+          try:
+              payload = json.loads(api(""))
+          except urllib.error.HTTPError as e:
+              detail = e.read().decode("utf-8", "replace")[:500]
+              sys.exit(f"FAIL: Panel API returned HTTP {e.code}: {detail}")
+          except Exception as e:
+              sys.exit(f"FAIL: Could not reach panel API: {e}")
+
+          print("TEST 2: Finding server by Java allocation port 25589...", flush=True)
+          matches = []
+          for item in payload.get("data", []):
+              a = item.get("attributes", {})
+              allocations = a.get("relationships", {}).get("allocations", {}).get("data", [])
+              if any(x.get("attributes", {}).get("port") == port for x in allocations):
+                  matches.append(a)
+          if len(matches) != 1:
+              sys.exit(f"FAIL: Expected exactly one server on port {port}; found {len(matches)}.")
+          server = matches[0]
+          sid = server["identifier"]
+          print(f"FOUND: {server.get('name', 'server')} (identifier {sid})", flush=True)
+
+          print("TEST 3: Reading server state...", flush=True)
+          try:
+              resources = json.loads(api(f"/servers/{sid}/resources"))
+              state = resources.get("attributes", {}).get("current_state", "unknown")
+              print(f"SERVER STATE: {state}", flush=True)
+          except Exception as e:
+              sys.exit(f"FAIL: Server found, but resource/state request failed: {e}")
+
+          if state != "running":
+              sys.exit(f"FAIL: Server is {state}, not running. No console command sent.")
+
+          message = "say [Lendi SMP] Hello! Panel API console connection test."
+          print("TEST 4: Sending console command...", flush=True)
+          try:
+              api(f"/servers/{sid}/command", "POST", {"command": message})
+          except urllib.error.HTTPError as e:
+              detail = e.read().decode("utf-8", "replace")[:500]
+              sys.exit(f"FAIL: Console command rejected with HTTP {e.code}: {detail}")
+          except Exception as e:
+              sys.exit(f"FAIL: Console command request failed: {e}")
+
+          print("SUCCESS: Panel accepted the console command.", flush=True)
+          print("Check the live Minecraft panel console for the Hello message.", flush=True)
+          PY
