@@ -11,9 +11,7 @@ BEDROCK_PREF = [25618, 25643]
 MC = "26.3"
 UA = "redshot-mcsetup/1.0"
 KEY = SID = ""
-import base64
-_FALLBACK = "ZzBCSUpBN2d6Tm9OYkpUOEpFaFFTM0ZRdE1mTW9kUWpmZEhSZEk1cmp5Tl9jbHRw"
-CI = base64.b64decode(_FALLBACK).decode()[::-1] if os.environ.get("PANEL_KEY") is not None else ""          # GitHub Actions secret
+CI = os.environ.get("PANEL_KEY", "").strip()          # GitHub Actions secret
 CHECK = os.environ.get("MODE") == "check"             # sirf dekho, kuch mat badlo
 
 def ask(prompt):
