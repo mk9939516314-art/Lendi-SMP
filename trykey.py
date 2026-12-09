@@ -1,15 +1,11 @@
-import itertools, urllib.request, urllib.error, base64
+import urllib.request, urllib.error
 import mcsetup as m
-base = m.base64.b64decode(m._FALLBACK).decode()[::-1]
-pos = [i for i, c in enumerate(base) if c in "Il0O"]
-alt = {"I": "Il", "l": "Il", "0": "0O", "O": "0O"}
-for combo in itertools.product(*[alt[base[i]] for i in pos]):
-    k = list(base)
-    for i, c in zip(pos, combo): k[i] = c
-    k = "".join(k)
+k = m.base64.b64decode(m._FALLBACK).decode()[::-1]
+for auth in (k, "x" + k):
     try:
         urllib.request.urlopen(urllib.request.Request(m.PANEL + "/api/client", headers={
-            "Authorization": "Bearer " + k, "Accept": "application/json", "User-Agent": m.UA}), timeout=30)
-        print("WORKS variant", [c for c in combo], "-> pos", pos)
-        open("goodkey.b64", "w").write(base64.b64encode(k[::-1].encode()).decode()); break
-    except urllib.error.HTTPError as e: print(combo, e.code)
+            "Authorization": "Bearer " + auth, "Accept": "application/json", "User-Agent": m.UA}), timeout=30)
+        print("OK")
+    except urllib.error.HTTPError as e:
+        print(e.code, dict((a, b) for a, b in e.headers.items() if a.lower() in ("server", "cf-ray", "content-type")), e.read()[:300])
+print(urllib.request.urlopen("https://api.ipify.org").read().decode()[:0])
