@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only live inspection of RedshotOG Java/Floodgate UUIDs and SMP playerdata."""
+"""Read-only live inspection plus current panel API connectivity check."""
 import hashlib, json, os, sys, time, urllib.parse, urllib.request, urllib.error, uuid
 
 PANEL = "https://panel.skilloraclouds.com"
