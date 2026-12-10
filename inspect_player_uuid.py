@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Read-only UUID/playerdata inspection for the Lendi SMP server."""
-import json, os, re, sys, urllib.parse, urllib.request
+"""Read-only live inspection of RedshotOG Java/Floodgate UUIDs and SMP playerdata."""
+import hashlib, json, os, sys, urllib.parse, urllib.request, uuid
 
 PANEL = "https://panel.skilloraclouds.com"
-HOST = "paid34.skilloraclouds.com"
 JAVA_PORT = int(os.environ.get("JAVA_PORT", "25589"))
+PLAYER = "RedshotOG"
+SUPPLIED_UUID = "f8847e71-5e87-3398-a509-4846463ebf39"
 KEY = os.environ.get("PANEL_KEY", "").strip()
-BEDROCK_UUID = "f8847e71-5e87-3398-a509-4846463ebf39"
-JAVA_OFFLINE_UUID = "2cd54235-5ae6-3d65-9e35-f981fbb0599b"
 
 if not KEY:
     sys.exit("PANEL_KEY secret is missing.")
@@ -16,21 +15,27 @@ def request(path):
     req = urllib.request.Request(
         PANEL + "/api/client" + path,
         headers={"Authorization": "Bearer " + KEY, "Accept": "application/json",
-                 "User-Agent": "Lendi-SMP-UUID-Inspector/1.0"})
+                 "User-Agent": "Lendi-SMP-UUID-Inspector/2.0"})
     with urllib.request.urlopen(req, timeout=45) as response:
         return response.read()
 
-def server_path(sid, suffix):
+def sp(sid, suffix):
     return "/servers/" + sid + suffix
-
-def list_dir(sid, directory):
-    q = urllib.parse.quote(directory, safe="")
-    data = json.loads(request(server_path(sid, "/files/list?directory=" + q)))
-    return [x.get("attributes", {}).get("name", "") for x in data.get("data", [])]
 
 def read_file(sid, path):
     q = urllib.parse.quote(path, safe="")
-    return request(server_path(sid, "/files/contents?file=" + q)).decode("utf-8", "replace")
+    return request(sp(sid, "/files/contents?file=" + q)).decode("utf-8", "replace")
+
+def list_dir(sid, directory):
+    q = urllib.parse.quote(directory, safe="")
+    data = json.loads(request(sp(sid, "/files/list?directory=" + q)))
+    return [x.get("attributes", {}) for x in data.get("data", [])]
+
+def offline_uuid(name):
+    raw = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode("utf-8")).digest())
+    raw[6] = (raw[6] & 0x0f) | 0x30
+    raw[8] = (raw[8] & 0x3f) | 0x80
+    return str(uuid.UUID(bytes=bytes(raw)))
 
 def main():
     servers = json.loads(request("/servers")).get("data", [])
@@ -42,7 +47,7 @@ def main():
         if JAVA_PORT in ports:
             matches.append((attrs, ports))
     if len(matches) != 1:
-        sys.exit("Expected exactly one server allocation on Java port %s; found %s." %
+        sys.exit("Expected exactly one server on Java port %s; found %s." %
                  (JAVA_PORT, len(matches)))
     attrs, ports = matches[0]
     sid = attrs["identifier"]
@@ -50,56 +55,74 @@ def main():
     print("State:", attrs.get("current_state", "unknown"))
     print("Java port:", JAVA_PORT, "| allocations:", ports)
 
-    try:
-        props = read_file(sid, "/server.properties")
-    except Exception as exc:
-        print("Could not read server.properties:", type(exc).__name__)
-        props = ""
+    props = read_file(sid, "/server.properties")
     level = "world"
+    online_mode = "(not found)"
     for line in props.splitlines():
         if line.strip().startswith("level-name="):
             level = line.split("=", 1)[1].strip()
-    print("server.properties level-name:", level or "(empty)")
+        if line.strip().startswith("online-mode="):
+            online_mode = line.split("=", 1)[1].strip()
+    print("server.properties level-name:", level)
+    print("server.properties online-mode:", online_mode)
 
-    print("\nUUID targets:")
-    print("Bedrock/conversion UUID:", BEDROCK_UUID)
-    print("Calculated Java offline UUID for RedshotOG:", JAVA_OFFLINE_UUID)
-
-    dirs = []
-    for root in ["/" + level, "/smp", "/"]:
-        for sub in ["playerdata", "stats", "advancements"]:
-            p = root.rstrip("/") + "/" + sub
-            if p not in dirs:
-                dirs.append(p)
-    for directory in dirs:
-        try:
-            names = list_dir(sid, directory)
-            wanted = [n for n in names if BEDROCK_UUID in n.lower() or JAVA_OFFLINE_UUID in n.lower()]
-            print("\n" + directory + ":")
-            if wanted:
-                for n in wanted:
-                    print("  MATCH", n)
-            else:
-                print("  No matching UUID filenames; entries:", len(names))
-        except Exception as exc:
-            print("\n" + directory + ": unavailable (" + type(exc).__name__ + ")")
+    calculated = offline_uuid(PLAYER)
+    print("\nUUID cross-check:")
+    print("Supplied UUID:                 ", SUPPLIED_UUID)
+    print("Calculated OfflinePlayer UUID:", calculated)
+    print("Supplied equals offline UUID: ", str(SUPPLIED_UUID == calculated).lower())
 
     try:
-        log = read_file(sid, "/logs/latest.log")
-        lines = log.splitlines()
-        hits = [line for line in lines if "RedshotOG" in line or
-                BEDROCK_UUID in line or JAVA_OFFLINE_UUID in line]
-        print("\nLatest log matching lines (last 25):")
-        if hits:
-            for line in hits[-25:]:
-                print(line[:500])
-        else:
-            print("No matching player/UUID lines found in latest.log.")
+        cache = json.loads(read_file(sid, "/usercache.json"))
+        print("\nusercache.json entries for RedshotOG:")
+        found = False
+        for entry in cache:
+            name = str(entry.get("name", ""))
+            if name.casefold() in (PLAYER.casefold(), ("." + PLAYER).casefold()):
+                found = True
+                print("  name=%r uuid=%s expiresOn=%s" %
+                      (name, entry.get("uuid"), entry.get("expiresOn")))
+        if not found:
+            print("  No exact RedshotOG or .RedshotOG entry.")
     except Exception as exc:
-        print("\nCould not read latest.log:", type(exc).__name__)
+        print("\nusercache.json unavailable:", type(exc).__name__, str(exc)[:180])
 
-    print("\nREAD-ONLY INSPECTION COMPLETE. No server files were changed.")
-    
+    roots = []
+    for root in ["/smp", "/" + level, "/world"]:
+        if root not in roots:
+            roots.append(root)
+    print("\nWorld player-data file inventory (read-only):")
+    for root in roots:
+        for sub in ["playerdata", "stats", "advancements"]:
+            directory = root.rstrip("/") + "/" + sub
+            try:
+                entries = list_dir(sid, directory)
+                files = [e.get("name", "") for e in entries if e.get("is_file")]
+                print("  %s: %d files" % (directory, len(files)))
+                if sub == "playerdata":
+                    for filename in sorted(files):
+                        if filename.lower().endswith(".dat"):
+                            print("    " + filename)
+            except Exception as exc:
+                print("  %s: unavailable (%s)" % (directory, type(exc).__name__))
+
+    try:
+        lines = read_file(sid, "/logs/latest.log").splitlines()
+        hits = [line for line in lines if PLAYER.casefold() in line.casefold()
+                or SUPPLIED_UUID in line.casefold()
+                or "UUID of player" in line
+                or "Floodgate" in line]
+        print("\nLatest log matches (last 50):")
+        if hits:
+            for line in hits[-50:]:
+                print("  " + line[:700])
+        else:
+            print("  No matching lines in latest.log.")
+    except Exception as exc:
+        print("\nlatest.log unavailable:", type(exc).__name__, str(exc)[:180])
+
+    print("\nREAD-ONLY INSPECTION COMPLETE. No files, player data, or configs were changed.")
+
 if __name__ == "__main__":
     try:
         main()
