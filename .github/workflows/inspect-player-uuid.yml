@@ -1,5 +1,9 @@
 name: Inspect SMP player UUID
 on:
+  push:
+    paths:
+      - "inspect_player_uuid.py"
+      - ".github/workflows/inspect-player-uuid.yml"
   workflow_dispatch:
 permissions:
   contents: read
