@@ -1,30 +1,21 @@
-import sf, zipfile, io, re, json
+import sf, re
 c=sf.connect()
 def ls(p):
     try: return [(a.filename, a.st_size) for a in c.listdir_attr(p)]
     except Exception as e: return str(e)
-print(ls("/"))
-print(ls("/plugins/BedWars")[:20]); print(ls("/plugins/BedWars/arenas"))
-print(ls("/plugins/Duels")); print(ls("/world/datapacks"))
-print(ls("/plugins/FancyNpcs"))
-import signal
-def tmo(*a): raise TimeoutError("jar slow")
-signal.signal(signal.SIGALRM,tmo)
-for d in ["/cache","/versions","/libraries"]: print(d, ls(d))
-try:
-    signal.alarm(90)
-    import glob
-    cand=[n for n,_ in ls("/cache")] if isinstance(ls("/cache"),list) else []
-    for n in cand:
-        if n.startswith("mojang") and n.endswith(".jar"):
-            z=zipfile.ZipFile(c.open("/cache/"+n)); print(z.read("version.json").decode()[:500]); break
-    signal.alarm(0)
-except Exception as e: print("jar",e)
-for f in ["/plugins/FancyNpcs/config.yml"]:
-    t=c.open(f).read().decode(); print(f,[l for l in t.splitlines() if 'distance' in l or 'visib' in l])
-t=c.open("/plugins/BedWars/arenas/Isles.yml").read().decode(); print(t[:300])
-for g in ["/plugins/Geyser-Spigot/config.yml"]:
-    t=c.open(g).read().decode(); print(re.findall(r"(?m)^.*(?:auth-type|motd|server-name|port:).*$",t))
-print(c.open("/server.properties").read().decode()[:900].replace("\n"," | "))
-print(ls("/plugins")); print(ls("/world/players"))
-t=c.open("/plugins/PrismSpawn/config.yml").read().decode(); print(t[:1500])
+def rd(p):
+    try: return c.open(p).read().decode("utf8","replace")
+    except Exception as e: return "ERR "+str(e)
+print("DIMS", ls("/world/dimensions/minecraft"))
+print("SMP", ls("/world/dimensions/minecraft/smp"))
+print("PLAYERS", ls("/world/players")[:5])
+for f in ["/plugins/Duels/kits.json","/plugins/Duels/arenas.json","/plugins/Duels/lobby.json","/plugins/BedWars/arenas/isles.yml","/ops.json"]:
+    print("=====",f); print(rd(f)[:2500])
+print(re.findall(r"(?m)^.*(?:auth-type|motd|server-name|port:|clone-remote).*$",rd("/plugins/Geyser-Spigot/config.yml")))
+print(rd("/server.properties").replace("\n"," | "))
+print(ls("/plugins"))
+print(ls("/plugins/DeluxeMenus"), ls("/plugins/DeluxeMenus/gui_menus"))
+print(ls("/plugins/PrismSpawn"), ls("/plugins/PrismSpawn/menus"))
+print(rd("/plugins/PrismSpawn/config.yml")[:2500])
+print(rd("/plugins/Multiverse-Core/worlds.yml")[:1500] if True else "")
+print(rd("/plugins/FancyNpcs/npcs.yml")[:1500])
