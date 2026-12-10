@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only live inspection of RedshotOG Java/Floodgate UUIDs and SMP playerdata."""
-import hashlib, json, os, sys, urllib.parse, urllib.request, uuid
+import hashlib, json, os, sys, time, urllib.parse, urllib.request, urllib.error, uuid
 
 PANEL = "https://panel.skilloraclouds.com"
 JAVA_PORT = int(os.environ.get("JAVA_PORT", "25589"))
@@ -15,9 +15,22 @@ def request(path):
     req = urllib.request.Request(
         PANEL + "/api/client" + path,
         headers={"Authorization": "Bearer " + KEY, "Accept": "application/json",
-                 "User-Agent": "Lendi-SMP-UUID-Inspector/2.0"})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        return response.read()
+                 "User-Agent": "Lendi-SMP-UUID-Inspector/2.1"})
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 5:
+                raise
+            print("Panel HTTP %s on %s; retry %s/5..." %
+                  (exc.code, path.split("?")[0], attempt + 1), flush=True)
+        except urllib.error.URLError:
+            if attempt == 5:
+                raise
+            print("Panel connection issue on %s; retry %s/5..." %
+                  (path.split("?")[0], attempt + 1), flush=True)
+        time.sleep(min(8 * (attempt + 1), 40))
 
 def sp(sid, suffix):
     return "/servers/" + sid + suffix
