@@ -1,0 +1,19 @@
+name: Inspect SMP player UUID
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read-only player UUID inspection
+        run: python -u inspect_player_uuid.py
+        env:
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
+          JAVA_PORT: "25589"
