@@ -1,5 +1,7 @@
-import sf, re
-c=sf.connect(); t=c.open("/logs/latest.log").read().decode("utf8","replace").splitlines()
-print(c.open("/usercache.json").read().decode()[:900])
-for l in t:
-    if re.search(r"UUID of player|logged in|lost connection|issued server command|Unknown|Incorrect|Could not|DeluxeMenus|Exception|smp|teleport|cancel", l, re.I) and "FancyLogger" not in l and "Skin" not in l: print(l[:240])
+import sf
+c=sf.connect()
+def rd(p):
+    with c.open(p) as f: return f.read().decode("utf8","replace")
+print("=====CONFIG"); print("\n".join(l for l in rd("/plugins/BedWars/config.yml").splitlines() if l.strip() and not l.strip().startswith("#"))[:6000])
+print("=====SHOP"); print(rd("/plugins/BedWars/shop.yml")[:3000])
+print("=====DUELCFG"); t=rd("/plugins/Duels/config.yml"); print("\n".join(f"{i}:{l}" for i,l in enumerate(t.splitlines()) if any(k in l.lower() for k in ("accept","gui","request","bedrock","form"))) [:1500])
