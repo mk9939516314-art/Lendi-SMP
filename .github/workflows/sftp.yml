@@ -17,3 +17,4 @@ jobs:
       - run: python -u "${{ inputs.script }}"
         env:
           SFTP_KEY: ${{ secrets.SFTP_KEY }}
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
