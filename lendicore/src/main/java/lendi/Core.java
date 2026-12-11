@@ -14,6 +14,8 @@ import java.util.*;
 public class Core extends JavaPlugin implements Listener {
     private final Map<String, String> groupOf = new HashMap<>();
     private final Map<String, List<String>> groups = new LinkedHashMap<>();
+    final Map<String, Deque<UUID>> queues = new HashMap<>();
+    final Map<UUID, String> inQ = new HashMap<>();
     private File file;
     private YamlConfiguration data;
 
@@ -78,6 +80,7 @@ public class Core extends JavaPlugin implements Listener {
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent e) {
+        String qk = inQ.remove(e.getPlayer().getUniqueId()); if (qk != null) queues.getOrDefault(qk, new ArrayDeque<>()).remove(e.getPlayer().getUniqueId());
         remember(e.getPlayer(), e.getPlayer().getLocation());
         save();
     }
@@ -100,6 +103,32 @@ public class Core extends JavaPlugin implements Listener {
             Location l = lobby();
             if (l == null) { p.sendMessage("Lobby abhi load nahi hai."); return true; }
             p.teleportAsync(l);
+            return true;
+        }
+        if (c.getName().equals("lq")) {
+            if (!(s instanceof Player p)) return true;
+            String arg = a.length > 0 ? a[0].toLowerCase() : "";
+            if (arg.equals("leave") || arg.isEmpty()) {
+                String k = inQ.remove(p.getUniqueId());
+                if (k != null) queues.getOrDefault(k, new ArrayDeque<>()).remove(p.getUniqueId());
+                p.sendMessage(k != null ? "§cQueue se bahar aa gaye." : "§7Tum queue me nahi ho.");
+                return true;
+            }
+            if (inQ.containsKey(p.getUniqueId())) { p.sendMessage("§cPehle se queue me ho (§e" + inQ.get(p.getUniqueId()) + "§c). Bahar aane ke liye §f/lq leave"); return true; }
+            Deque<UUID> dq = queues.computeIfAbsent(arg, x -> new ArrayDeque<>());
+            Player other = null;
+            while (!dq.isEmpty()) { Player o = Bukkit.getPlayer(dq.poll()); if (o != null && o.isOnline() && o != p) { other = o; break; } }
+            if (other != null) {
+                inQ.remove(other.getUniqueId());
+                p.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + other.getName() + " §7(" + arg + ")");
+                other.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + p.getName() + " §7(" + arg + ")");
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "duel admin start " + other.getName() + " " + p.getName() + " " + arg);
+            } else {
+                dq.add(p.getUniqueId()); inQ.put(p.getUniqueId(), arg);
+                p.sendMessage("§a§lQUEUE §7» Tum queue me ho (kit §b" + arg + "§7). §eWaiting for another player...");
+                p.sendMessage("§7Dusra player aate hi match turant shuru hoga! §8(/lq leave = bahar)");
+                p.sendActionBar(net.kyori.adventure.text.Component.text("§eQueue: " + arg + " - waiting for another player..."));
+            }
             return true;
         }
         if (c.getName().equals("lendirun")) {

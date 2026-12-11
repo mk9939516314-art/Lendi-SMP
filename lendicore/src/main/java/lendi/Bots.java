@@ -42,7 +42,14 @@ public class Bots implements Listener, CommandExecutor {
     @Override public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
         if (!(s instanceof Player p)) return true;
         List<String> ws = core.getConfig().getStringList("bot-worlds");
-        if (!ws.contains(p.getWorld().getName())) { p.sendMessage("§cBots sirf PvP/Lobby area me. Pehle §e/lobby §cya duels arena me jao."); return true; }
+        World pw = Bukkit.getWorld("pvp");
+        if (!ws.contains(p.getWorld().getName())) { p.sendMessage("§cBots sirf PvP/Lobby area me."); return true; }
+        boolean arena = a.length > 0 && a[0].equalsIgnoreCase("arena");
+        if (!p.getWorld().getName().equals("pvp") && pw != null && (arena || a.length == 0 || !a[0].equalsIgnoreCase("clear"))) {
+            p.teleport(new Location(pw, 1070.5, 61, 99.5, -90f, 0f));
+            p.sendMessage("§aPractice arena me aa gaye!");
+        }
+        if (arena) a = new String[0];
         if (a.length > 0 && a[0].equalsIgnoreCase("clear")) {
             int n = 0;
             for (Mob z : p.getWorld().getEntitiesByClass(Mob.class)) if (isBot(z)) { z.remove(); n++; }
@@ -53,7 +60,7 @@ public class Bots implements Listener, CommandExecutor {
         String[] w = {"NETHERITE_SWORD", "MACE", "NETHERITE_AXE", "NETHERITE_SPEAR", "NETHERITE_SWORD"};
         for (int i = 0; i < n; i++) {
             double ang = Math.random() * Math.PI * 2;
-            Location loc = p.getLocation().add(Math.cos(ang) * 5, 0, Math.sin(ang) * 5);
+            Location loc = p.getLocation().add(Math.cos(ang) * 6, 0, Math.sin(ang) * 6);
             loc.setY(p.getWorld().getHighestBlockYAt(loc) + 1); if (Math.abs(loc.getY() - p.getLocation().getY()) > 6) loc.setY(p.getLocation().getY());
             Zombie z = (Zombie) p.getWorld().spawnEntity(loc, EntityType.ZOMBIE);
             z.setAdult(); z.setShouldBurnInDay(false); z.setCanPickupItems(false); z.setRemoveWhenFarAway(false); z.setPersistent(true);

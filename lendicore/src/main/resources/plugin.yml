@@ -20,3 +20,7 @@ commands:
     description: run a command as player after a short delay
     usage: /lendirun <player> <command>
     permission: lendicore.admin
+  lq:
+    description: Duels queue
+    usage: /lq <kit|leave>
+    aliases: [lendiqueue]
