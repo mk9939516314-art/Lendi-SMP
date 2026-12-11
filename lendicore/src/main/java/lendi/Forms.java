@@ -37,6 +37,7 @@ public class Forms implements Listener {
         if (inv == null) return false;
         switch (inv.getType()) { case CHEST, HOPPER, DISPENSER, DROPPER, SHULKER_BOX, BARREL -> {} default -> { return false; } }
         InventoryHolder h = inv.getHolder(false);
+        if (h != null && h.getClass().getName().toLowerCase().contains("deluxemenus")) return false;
         if (h instanceof BlockState || h instanceof Entity || h instanceof DoubleChest) return false;
         return true;
     }
@@ -50,8 +51,6 @@ public class Forms implements Listener {
     @EventHandler public void onClose(InventoryCloseEvent e) {
         if (e.getPlayer() instanceof Player p) {
             token.merge(p.getUniqueId(), 1, Integer::sum);
-            GeyserConnection c = conn(p);
-            try { if (c != null && c.hasFormOpen()) c.closeForm(); } catch (Throwable ignored) {}
         }
     }
 
