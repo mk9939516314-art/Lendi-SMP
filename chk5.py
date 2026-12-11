@@ -2,7 +2,7 @@ import sf, json
 c = sf.connect()
 def rd(p):
     with c.open(p) as f: return f.read().decode("utf8", "replace")
-for p in ("/plugins/Multiverse-Inventories/groups/smp/RedshotOG.json", "/plugins/Multiverse-Inventories/worlds/smp/RedshotOG.json"):
+for p in ("/plugins/Multiverse-Inventories/groups/smp/RedshotOG.json",):
     t = rd(p); print("==", p, len(t))
     try:
         d = json.loads(t)
@@ -14,3 +14,6 @@ for p in ("/plugins/Multiverse-Inventories/groups/smp/RedshotOG.json", "/plugins
             else: print(path[:-1], "=", str(o)[:120])
         walk(d)
     except Exception as e: print(t[:1200], e)
+import time
+print("MTIME", [(a.filename, time.strftime("%H:%M", time.gmtime(a.st_mtime))) for a in c.listdir_attr("/plugins/Multiverse-Inventories/groups/smp") if a.filename.startswith("RedshotOG")])
+print("EZ", [(a.filename, a.st_size) for a in c.listdir_attr("/plugins/EzLifesteal")])
