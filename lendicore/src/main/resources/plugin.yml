@@ -1,0 +1,13 @@
+name: LendiCore
+main: lendi.Core
+version: 1.0
+api-version: '1.21'
+description: Lendi SMP - per-world last location, hub, lobby void
+commands:
+  lendigo:
+    description: Send player to the last saved location of a world group
+    usage: /lendigo <player> <group>
+    permission: lendicore.admin
+  hub:
+    description: Go to lobby
+    aliases: [lobby, l]
