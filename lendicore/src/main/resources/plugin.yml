@@ -16,3 +16,7 @@ commands:
     description: Practice bots
     usage: /bot [count|clear]
     aliases: [bots, practice]
+  lendirun:
+    description: run a command as player after a short delay
+    usage: /lendirun <player> <command>
+    permission: lendicore.admin

@@ -102,6 +102,14 @@ public class Core extends JavaPlugin implements Listener {
             p.teleportAsync(l);
             return true;
         }
+        if (c.getName().equals("lendirun")) {
+            if (a.length < 2) return true;
+            Player p = Bukkit.getPlayerExact(a[0]);
+            if (p == null) return true;
+            String cmd = String.join(" ", Arrays.copyOfRange(a, 1, a.length));
+            Bukkit.getScheduler().runTaskLater(this, () -> p.performCommand(cmd), 5L);
+            return true;
+        }
         if (c.getName().equals("lendigo")) {
             if (a.length < 2) { s.sendMessage("/lendigo <player> <group>"); return true; }
             Player p = Bukkit.getPlayerExact(a[0]);
