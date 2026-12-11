@@ -11,6 +11,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install paramiko pyyaml
+      - run: python -u getjar.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}"}
       - name: build
         run: |
           curl -s https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml -o meta.xml
@@ -23,5 +25,5 @@ jobs:
           )
           echo "paper-api $V"; grep -o "<version>26[^<]*" meta.xml | tail -5
           cd lendicore && mvn -q -B -Dpaper.version=$V package && ls -la target/*.jar && cp target/LendiCore.jar ../LendiCore.jar
-      - run: python -u final13.py
+      - run: python -u final25.py
         env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}

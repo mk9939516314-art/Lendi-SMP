@@ -2,6 +2,7 @@ name: LendiCore
 main: lendi.Core
 version: 1.0
 api-version: '1.21'
+softdepend: [Geyser-Spigot, Duels]
 description: Lendi SMP - per-world last location, hub, lobby void
 commands:
   lendigo:
@@ -11,3 +12,7 @@ commands:
   hub:
     description: Go to lobby
     aliases: [lobby, l]
+  bot:
+    description: Practice bots
+    usage: /bot [count|clear]
+    aliases: [bots, practice]

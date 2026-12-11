@@ -27,6 +27,9 @@ public class Core extends JavaPlugin implements Listener {
         file = new File(getDataFolder(), "locations.yml");
         data = YamlConfiguration.loadConfiguration(file);
         Bukkit.getPluginManager().registerEvents(this, this);
+        try { Bukkit.getPluginManager().registerEvents(new Forms(this), this); getLogger().info("Bedrock forms ON"); }
+        catch (Throwable t) { getLogger().warning("Bedrock forms OFF: " + t); }
+        new Bots(this).init();
         getLogger().info("LendiCore on: " + groups.keySet());
     }
 
