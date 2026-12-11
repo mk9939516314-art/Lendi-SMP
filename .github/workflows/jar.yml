@@ -1,0 +1,22 @@
+name: jar
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "25"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install paramiko pyyaml
+      - run: python -u getjar.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}"}
+      - run: |
+          J=lendicore/lib/Geyser-Spigot.jar
+          unzip -l $J | grep -E "cumulus/form/(SimpleForm|Form)\.class|geyser/api/GeyserApi.class|GeyserConnection.class" | head
+          javap -cp $J org.geysermc.cumulus.form.SimpleForm\$Builder org.geysermc.cumulus.form.SimpleForm | head -40
+          javap -cp $J org.geysermc.cumulus.form.util.FormBuilder | head -30
+          javap -cp $J org.geysermc.geyser.api.GeyserApi | grep -i connectionBy
+          javap -cp $J org.geysermc.geyser.api.connection.GeyserConnection | grep -i form
+          javap -cp $J org.geysermc.cumulus.response.SimpleFormResponse | head
