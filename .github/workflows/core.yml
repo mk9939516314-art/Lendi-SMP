@@ -10,7 +10,7 @@ jobs:
         with: {distribution: temurin, java-version: "25"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install paramiko pyyaml
+      - run: pip install paramiko pyyaml nbtlib numpy
       - run: python -u getjar.py
         env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}"}
       - name: build
