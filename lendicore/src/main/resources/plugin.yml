@@ -24,3 +24,7 @@ commands:
     description: Duels queue
     usage: /lq <kit|leave>
     aliases: [lendiqueue]
+  lendiscan:
+    description: scan duels arenas
+    usage: /lendiscan
+    permission: lendicore.admin

@@ -46,8 +46,9 @@ public class Bots implements Listener, CommandExecutor {
         if (!ws.contains(p.getWorld().getName())) { p.sendMessage("§cBots sirf PvP/Lobby area me."); return true; }
         boolean arena = a.length > 0 && a[0].equalsIgnoreCase("arena");
         if (!p.getWorld().getName().equals("pvp") && pw != null && (arena || a.length == 0 || !a[0].equalsIgnoreCase("clear"))) {
-            p.teleport(new Location(pw, 1070.5, 61, 99.5, -90f, 0f));
-            p.sendMessage("§aPractice arena me aa gaye!");
+            if (core.arenas.spots.isEmpty()) core.arenas.onCommand(Bukkit.getConsoleSender(), null, "", new String[0]);
+            List<Location[]> all = new ArrayList<>(core.arenas.spots.values());
+            if (!all.isEmpty()) { Location[] pick = all.get(new Random().nextInt(all.size())); p.teleport(pick[0]); p.sendMessage("§aPractice arena me aa gaye!"); }
         }
         if (arena) a = new String[0];
         if (a.length > 0 && a[0].equalsIgnoreCase("clear")) {
@@ -61,7 +62,7 @@ public class Bots implements Listener, CommandExecutor {
         for (int i = 0; i < n; i++) {
             double ang = Math.random() * Math.PI * 2;
             Location loc = p.getLocation().add(Math.cos(ang) * 6, 0, Math.sin(ang) * 6);
-            loc.setY(p.getWorld().getHighestBlockYAt(loc) + 1); if (Math.abs(loc.getY() - p.getLocation().getY()) > 6) loc.setY(p.getLocation().getY());
+            Location sf = core.arenas.safe(p.getWorld(), loc.getX(), loc.getZ(), 0f); if (sf == null || Math.abs(sf.getY() - p.getLocation().getY()) > 8) sf = p.getLocation().clone().add(2, 0, 0); loc = sf;
             Zombie z = (Zombie) p.getWorld().spawnEntity(loc, EntityType.ZOMBIE);
             z.setAdult(); z.setShouldBurnInDay(false); z.setCanPickupItems(false); z.setRemoveWhenFarAway(false); z.setPersistent(true);
             z.getAttribute(Attribute.MAX_HEALTH).setBaseValue(100); z.setHealth(100);

@@ -14,6 +14,7 @@ import java.util.*;
 public class Core extends JavaPlugin implements Listener {
     private final Map<String, String> groupOf = new HashMap<>();
     private final Map<String, List<String>> groups = new LinkedHashMap<>();
+    Arenas arenas;
     final Map<String, Deque<UUID>> queues = new HashMap<>();
     final Map<UUID, String> inQ = new HashMap<>();
     private File file;
@@ -32,6 +33,7 @@ public class Core extends JavaPlugin implements Listener {
         try { Bukkit.getPluginManager().registerEvents(new Forms(this), this); getLogger().info("Bedrock forms ON"); }
         catch (Throwable t) { getLogger().warning("Bedrock forms OFF: " + t); }
         new Bots(this).init();
+        arenas = new Arenas(this); arenas.init();
         getLogger().info("LendiCore on: " + groups.keySet());
     }
 
