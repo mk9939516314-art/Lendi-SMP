@@ -39,7 +39,7 @@ public class Core extends JavaPlugin implements Listener {
     private void remember(Player p, Location l) {
         String g = group(l.getWorld());
         if (g == null) return;
-        data.set(p.getUniqueId() + "." + g, l);
+        data.set(p.getUniqueId() + "." + g, l.getWorld().getName() + "," + l.getX() + "," + l.getY() + "," + l.getZ() + "," + l.getYaw() + "," + l.getPitch());
     }
 
     private Location parse(String s) {
@@ -104,7 +104,7 @@ public class Core extends JavaPlugin implements Listener {
             Player p = Bukkit.getPlayerExact(a[0]);
             String g = a[1].toLowerCase();
             if (p == null || !groups.containsKey(g)) { s.sendMessage("player/group nahi mila"); return true; }
-            Location l = data.getLocation(p.getUniqueId() + "." + g);
+            Location l = parse(data.getString(p.getUniqueId() + "." + g));
             if (l == null || l.getWorld() == null) l = defaultSpawn(g);
             if (l == null) { s.sendMessage("world abhi load nahi hai: " + g); return true; }
             p.teleportAsync(l);
