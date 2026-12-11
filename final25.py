@@ -9,6 +9,18 @@ def wr(p, t):
 M.power("stop"); t = time.time()
 while time.time() - t < 150 and M.state() != "offline": time.sleep(4)
 if M.state() != "offline": M.power("kill"); time.sleep(10)
+import tempfile, nbtlib
+D="/world/players/data"
+def ld(p):
+    with c.open(p) as fh: raw=fh.read()
+    t=tempfile.mktemp(); open(t,"wb").write(raw); return nbtlib.load(t), raw
+try:
+    cur,raw=ld(D+"/8d7aead2-9fc0-382b-a7e7-77c1b687514f.dat"); src,_=ld(D+"/7ee8daa5-47ba-3e78-b1c1-353fe9aeac60.dat")
+    for k in ("Dimension","Pos","Rotation"):
+        if k in cur: src[k]=cur[k]
+    o=tempfile.mktemp(); src.save(o,gzipped=True); wr(D+"/8d7aead2-9fc0-382b-a7e7-77c1b687514f.dat",open(o,"rb").read())
+    print("OK spider inv restored:",len(src["Inventory"]))
+except Exception as e: print("spider ERR",e)
 wr("/plugins/LendiCore.jar", open("LendiCore.jar", "rb").read()); print("OK jar uploaded")
 wr("/plugins/DeluxeMenus/gui_menus/duels_menu.yml", """menu_title: '&8PvP Duels'
 open_command: duelsmenu
