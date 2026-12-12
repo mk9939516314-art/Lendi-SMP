@@ -122,3 +122,43 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(255,255,255,.0
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .brand{white-space:nowrap}
 @media(max-width:700px){.top{gap:8px;padding:0 12px}.brand{font-size:17px;gap:8px}.status{gap:6px}.status .chip:nth-child(4){display:none}.status .btn.sm.ico{width:34px}}
+
+/* ====== app shell: no page scroll, inner scroller (stable on mobile browsers) ====== */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;width:100%;inset:0;background:#0b0d0a}
+.app{position:relative;height:var(--app-h,100dvh);width:100%;display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+.world{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,#05070d 0%,#0a1626 40%,#10263a 62%,#0b0d0a 100%)}
+.world svg{position:absolute;inset:0;width:100%;height:100%;opacity:.9}
+.world::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,13,10,.15),rgba(11,13,10,.35) 55%,rgba(11,13,10,.6))}
+.tw0{animation:twk 4s ease-in-out infinite}.tw1{animation:twk 5.5s ease-in-out -2s infinite}.tw2{animation:twk 7s ease-in-out -4s infinite}
+@keyframes twk{50%{opacity:.25}}
+.far{animation:sway 60s ease-in-out infinite alternate}.mid{animation:sway 45s ease-in-out -10s infinite alternate}
+@keyframes sway{to{transform:translateX(-3px)}}
+.isl{animation:bob 11s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-2.5px)}}
+.shim{animation:shm 3.2s ease-in-out infinite}.shim.s2{animation-delay:-1.6s}@keyframes shm{50%{opacity:.15}}
+.ff{animation:ffl 6s ease-in-out infinite}.ff.f1{animation-duration:8s;animation-delay:-3s}.ff.f2{animation-duration:10s;animation-delay:-6s}
+@keyframes ffl{0%,100%{transform:translate(0,0);opacity:.2}30%{opacity:1}50%{transform:translate(4px,-3px)}80%{transform:translate(-3px,-5px);opacity:.8}}
+.fox{transform:translate(-14px,70px);animation:fox 70s linear infinite}@keyframes fox{0%{transform:translate(-14px,69px) scaleX(1)}49%{transform:translate(170px,69px) scaleX(1)}50%{transform:translate(170px,69px) scaleX(-1)}99%{transform:translate(-14px,69px) scaleX(-1)}100%{transform:translate(-14px,69px) scaleX(1)}}
+.bird{animation:fly 38s linear infinite}.bird.b1{transform:translate(-8px,18px)}.bird.b2{animation-duration:52s;animation-delay:-20s}
+@keyframes fly{0%{transform:translate(-8px,16px)}50%{transform:translate(80px,22px)}100%{transform:translate(170px,14px)}}
+.wing{animation:flap .5s steps(2) infinite}@keyframes flap{50%{transform:translateY(2px)}}
+.top{position:relative;flex:none;top:auto}
+.body{flex:1;min-height:0;display:flex;gap:24px;padding:20px max(18px,env(safe-area-inset-left)) 0;width:100%;max-width:1500px;margin:0 auto}
+.nav{position:relative;top:auto;flex:none;width:236px;align-self:stretch;overflow-y:auto;margin-bottom:20px}
+.scroll{flex:1;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:40px}
+.scroll.full{padding:0}
+.view{min-width:0}
+.login{min-height:100%}
+.scrim{position:fixed;top:0;left:0;width:100%;height:var(--app-h,100dvh)}
+.term{height:calc(var(--app-h,100dvh)*.52);min-height:240px}
+.hide-m{display:contents}
+@media(max-width:900px){
+  .body{flex-direction:column;gap:0;padding:14px 14px 0}
+  .scroll{order:1;padding-bottom:18px}
+  .nav{order:2;flex:none;width:calc(100% + 28px);margin:0 -14px;position:relative;bottom:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:8px 8px calc(8px + var(--safe-b));border-radius:0;border-width:1px 0 0;background:rgba(14,16,13,.94);scroll-snap-type:x proximity}
+  .navi{flex:none;min-width:68px;scroll-snap-align:center}
+  .panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(22,25,21,.9)}
+  .top{backdrop-filter:none;background:rgba(11,13,10,.92)}
+  .toasts{top:68px}
+}
+@media(max-width:700px){.hide-m{display:none}.brand span.nm{display:inline}.status .chip:nth-child(4){display:none}}
+@media(max-width:560px){.brand span.nm{display:none}}

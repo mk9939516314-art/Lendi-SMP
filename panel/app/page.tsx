@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import World from "./world";
 import { Icon, Logo, Btn, Switch, Spark, Xp, Overlays, Sheet, Head, toast, confirmDlg, promptDlg } from "./ui";
 
 type A = any;
@@ -19,10 +20,15 @@ const TABS: [string, string, string][] = [
 export default function Page() {
   const [auth, setAuth] = useState<boolean | null>(null);
   useEffect(() => { call("me").then(j => setAuth(j.authed)).catch(() => setAuth(false)); }, []);
+  useEffect(() => {
+    const set = () => document.documentElement.style.setProperty("--app-h", Math.round(window.visualViewport?.height || window.innerHeight) + "px");
+    set(); window.addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); window.addEventListener("orientationchange", set);
+    return () => { window.removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); window.removeEventListener("orientationchange", set); };
+  }, []);
   return <>
-    <div className="sky" /><div className="stars" /><div className="terrain" />
-    {[0, 1, 2].map(i => <div key={i} className="cloud" style={{ top: `${12 + i * 17}%`, animationDuration: `${120 + i * 50}s`, animationDelay: `-${i * 47}s` }} />)}
-    {auth === null ? null : !auth ? <Login done={() => setAuth(true)} /> : <App out={async () => { await call("logout", {}); setAuth(false); }} />}
+    <div className="app"><World />
+      {auth === null ? null : !auth ? <div className="scroll full"><Login done={() => setAuth(true)} /></div> : <App out={async () => { await call("logout", {}); setAuth(false); }} />}
+    </div>
     <Overlays />
   </>;
 }
@@ -46,19 +52,19 @@ function App({ out }: A) {
   const chip = (ok: boolean, label: string, ms?: number, tip?: string) => <div className={"chip " + (ok ? "ok" : "err")} title={tip}><span className="sq" /><span>{label}</span>{ok && ms ? <span className="lbl dim">{ms} ms</span> : null}</div>;
   const state = h?.state;
   return <>
-    <header className="top"><div className="brand"><Logo />Lendi Panel</div>
+    <header className="top"><div className="brand"><Logo /><span className="nm">Lendi Panel</span></div>
       <div className="status">{h ? <>
         {chip(h.api.ok, "API", h.api.ms, h.api.err)}{chip(h.ssh.ok, "SSH", h.ssh.ms, h.ssh.err || (h.ports.ssh ? "" : "Port 2022 unreachable"))}{chip(h.ports.game, "Game")}
         <div className={"chip " + (state === "running" ? "ok" : "err")}><span className="sq" /><span className="lbl" style={{ textTransform: "capitalize" }}>{state || "Unknown"}</span></div></> : <div className="chip"><span className="sq" />Checking</div>}
-        <Btn c="gh" sm ico title="Refresh status" onClick={poll}><Icon n="refresh" /></Btn><Btn c="gh" sm ico title="Sign out" onClick={out}><Icon n="logout" /></Btn></div></header>
-    <div className="shell">
+        <span className="hide-m"><Btn c="gh" sm ico title="Refresh status" onClick={poll}><Icon n="refresh" /></Btn></span><Btn c="gh" sm ico title="Sign out" onClick={out}><Icon n="logout" /></Btn></div></header>
+    <div className="body">
       <nav className="nav panel" aria-label="Sections">{TABS.map(([k, nm, ft]) => { const on = loading || f[ft]; return <div key={k} role="button" tabIndex={0} className={"navi " + (tab === k ? "on " : "") + (on ? "" : "off")} onClick={() => on ? setTab(k) : toast(nm + " is unavailable while both API and SSH are down.", true)} onKeyDown={e => e.key === "Enter" && on && setTab(k)}><span className="slot"><Icon n={k === "overview" ? "overview" : k} /></span><span>{nm}</span></div>; })}</nav>
-      <main className="view" key={tab}>
+      <div className="scroll"><main className="view" key={tab}>
         {h && !h.api.ok && !h.ssh.ok && <div className="warnbar"><Icon n="alert" /><div><b>The host node is unreachable.</b> It may be under maintenance. Status is checked every few seconds and features unlock automatically as soon as the API or SSH responds.</div></div>}
         {tab === "overview" && <Overview h={h} />}{tab === "console" && <Console />}{tab === "files" && <Files />}{tab === "players" && <Players />}
         {tab === "plugins" && <Plugins kind="plugins" />}{tab === "mods" && <Plugins kind="mods" />}{tab === "modpacks" && <Modrinth type="modpack" />}
         {tab === "worlds" && <Worlds />}{tab === "properties" && <Props />}{tab === "startup" && <Startup />}{tab === "backups" && <Backups />}{tab === "settings" && <Settings />}
-      </main></div></>;
+      </main></div></div></>;
 }
 
 function Overview({ h }: A) {
