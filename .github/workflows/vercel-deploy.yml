@@ -1,5 +1,8 @@
 name: vercel-deploy
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      name: {description: 'project name (URL = name.vercel.app)', default: 'lendi'}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -19,10 +22,10 @@ jobs:
           [ -n "$VERCEL_TOKEN" ] || { echo "GitHub secret VERCEL_TOKEN missing"; exit 1; }
           [ -n "$PANEL_PASSWORD" ] || { echo "GitHub secret PANEL_PASSWORD missing"; exit 1; }
           npm i -g vercel@latest >/dev/null 2>&1
-          vercel link --yes --project lendi-panel --token "$VERCEL_TOKEN" >/dev/null
+          vercel link --yes --project ${{ inputs.name }} --token "$VERCEL_TOKEN" >/dev/null
           setenv() { vercel env rm "$1" production --yes --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true; printf '%s' "$2" | vercel env add "$1" production --token "$VERCEL_TOKEN" >/dev/null && echo "env $1 set"; }
           setenv PANEL_KEY "$PANEL_KEY"
           setenv SFTP_KEY "$SFTP_KEY"
           setenv PANEL_PASSWORD "$PANEL_PASSWORD"
           setenv ADMIN_TOKEN "$(openssl rand -hex 32)"
-          vercel deploy --prod --yes --token "$VERCEL_TOKEN" | tail -3
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN" 2>&1 | tail -6; vercel project ls --token "$VERCEL_TOKEN" 2>&1 | grep -i "${{ inputs.name }}" | head -3; vercel domains ls --token "$VERCEL_TOKEN" 2>&1 | tail -3 || true
