@@ -18,12 +18,12 @@ async function handle(r: NextRequest, ctx: { params: Promise<{ p: string[] }> })
   const body = r.method === "POST" ? await r.json().catch(() => ({})) : {};
   try {
     if (route === "login") {
-      if (!process.env.PANEL_PASSWORD || body.password !== process.env.PANEL_PASSWORD) return J({ error: "Galat password" }, 401);
+      if (!process.env.PANEL_PASSWORD || body.password !== process.env.PANEL_PASSWORD) return J({ error: "Incorrect password" }, 401);
       const res = J({ ok: true }); res.cookies.set("mcp", tokenOf(), { httpOnly: true, secure: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30, path: "/" }); return res;
     }
     if (route === "logout") { const res = J({ ok: true }); res.cookies.delete("mcp"); return res; }
     if (route === "me") return J({ authed: authed(r), configured: !!(process.env.PANEL_PASSWORD || process.env.ADMIN_TOKEN) });
-    if (!authed(r)) return J({ error: "Login chahiye" }, 401);
+    if (!authed(r)) return J({ error: "Sign in required" }, 401);
     const { api, sp } = M;
     switch (route) {
       case "stream": return liveStream();
@@ -48,7 +48,7 @@ async function handle(r: NextRequest, ctx: { params: Promise<{ p: string[] }> })
       case "server": { const s = (await api(sp(""))).attributes; return J(s); }
       case "log": return J({ log: await M.logTail(Number(u.get("n") || 300)) });
       case "ls": return J({ files: await M.list(u.get("dir") || "/"), via: M.via() });
-      case "read": { const b = await M.readBuf(u.get("file")!); if (b.length > 2_000_000) return J({ error: "File 2MB se badi hai (download karo)" }, 413); return J({ text: b.toString("utf8") }); }
+      case "read": { const b = await M.readBuf(u.get("file")!); if (b.length > 2_000_000) return J({ error: "File is larger than 2 MB. Download it instead." }, 413); return J({ text: b.toString("utf8") }); }
       case "download": { const b = await M.readBuf(u.get("file")!); const n = u.get("file")!.split("/").pop()!; return new NextResponse(new Uint8Array(b), { headers: { "Content-Disposition": `attachment; filename="${n}"`, "Content-Type": "application/octet-stream" } }); }
       case "write": await M.write(body.file, body.text); return J({ ok: true });
       case "upload": await M.write(body.file, Buffer.from(body.b64, "base64")); return J({ ok: true });
@@ -117,13 +117,13 @@ async function handle(r: NextRequest, ctx: { params: Promise<{ p: string[] }> })
       }
       case "install": {
         const vs = await (await fetch(`https://api.modrinth.com/v2/project/${body.id}/version`, { headers: { "User-Agent": "lendi-panel/1" } })).json();
-        const pick = vs.find((v: any) => !body.mc || v.game_versions?.includes(body.mc)) || vs[0]; if (!pick) return J({ error: "Version nahi mila" }, 404);
+        const pick = vs.find((v: any) => !body.mc || v.game_versions?.includes(body.mc)) || vs[0]; if (!pick) return J({ error: "No compatible version found" }, 404);
         const f = pick.files.find((x: any) => x.primary) || pick.files[0];
         const dir = body.type === "modpack" ? "/modpacks" : body.type === "mod" ? "/mods" : "/plugins";
         if (body.type === "modpack") await M.mkdir("/modpacks").catch(() => {});
         const via = await M.pull(f.url, dir, f.filename); return J({ ok: true, file: f.filename, dir, via, version: pick.version_number });
       }
-      default: return J({ error: "route nahi mila: " + route }, 404);
+      default: return J({ error: "route not found: " + route }, 404);
     }
   } catch (e: any) { return J({ error: String(e.message || e).slice(0, 400) }, 500); }
 }

@@ -15,7 +15,7 @@ const to = (ms: number) => AbortSignal.timeout(ms);
 
 export async function api(path: string, method = "GET", body?: any, raw?: string, ms = 20000): Promise<any> {
   const e = ENV();
-  if (!e.key) throw new Error("PANEL_KEY set nahi hai");
+  if (!e.key) throw new Error("PANEL_KEY is not set");
   const r = await fetch(`${e.panel}/api/client${path}`, {
     method, signal: to(ms),
     headers: { Authorization: "Bearer " + e.key, Accept: "application/json", "Content-Type": raw !== undefined ? "text/plain" : "application/json", "User-Agent": "lendi-panel/1" },
@@ -40,7 +40,7 @@ function tcp(host: string, port: number, ms = 5000): Promise<boolean> {
 function pem(): string {
   const raw = (process.env.SFTP_KEY || "").replace(/\\n/g, "\n");
   const m = raw.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
-  if (!m) throw new Error("SFTP_KEY set nahi / format galat");
+  if (!m) throw new Error("SFTP_KEY is missing or malformed");
   const body = m[2].replace(/\s+/g, "");
   return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,70}/g)!.join("\n")}\n-----END ${m[1]}-----\n`;
 }
@@ -138,7 +138,7 @@ export async function pull(url: string, dir: string, filename?: string) {
 export const cmd = (c: string) => api(sp("/command"), "POST", { command: c });
 export const power = (signal: string) => api(sp("/power"), "POST", { signal });
 export async function logTail(n = 300): Promise<string> {
-  try { const t = await read("/logs/latest.log"); return t.split("\n").slice(-n).join("\n"); } catch (x: any) { return "[log nahi mila: " + x.message + "]"; }
+  try { const t = await read("/logs/latest.log"); return t.split("\n").slice(-n).join("\n"); } catch (x: any) { return "[log unavailable: " + x.message + "]"; }
 }
 
 export async function appendSftp(p: string, buf: Buffer, first: boolean) {
