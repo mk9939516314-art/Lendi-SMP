@@ -2,14 +2,17 @@ name: panelctl
 on:
   workflow_dispatch:
     inputs:
-      route: {description: "API route e.g. health, ls?dir=/plugins, cmd", required: true}
-      body: {description: "JSON body (POST) ya khaali (GET)", required: false, default: ""}
+      batch: {description: 'JSON: {"wait":true,"steps":[{"route":"health"},{"route":"cmd","body":{"command":"list"}}]}', required: true}
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
-      - name: call panel
-        env: {U: "${{ secrets.PANEL_URL_APP }}", T: "${{ secrets.PANEL_ADMIN_TOKEN }}", R: "${{ inputs.route }}", B: "${{ inputs.body }}"}
-        run: |
-          if [ -n "$B" ]; then curl -sS -m 90 -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d "$B" "$U/api/$R"; else curl -sS -m 90 -H "Authorization: Bearer $T" "$U/api/$R"; fi; echo
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: cd panel && npm ci --silent
+      - name: run
+        working-directory: panel
+        env: {PANEL_KEY: "${{ secrets.PANEL_KEY }}", SFTP_KEY: "${{ secrets.SFTP_KEY }}", BATCH: "${{ inputs.batch }}"}
+        run: npx tsx cli.ts

@@ -140,3 +140,14 @@ export const power = (signal: string) => api(sp("/power"), "POST", { signal });
 export async function logTail(n = 300): Promise<string> {
   try { const t = await read("/logs/latest.log"); return t.split("\n").slice(-n).join("\n"); } catch (x: any) { return "[log nahi mila: " + x.message + "]"; }
 }
+
+export async function appendSftp(p: string, buf: Buffer, first: boolean) {
+  p = norm(p);
+  return withSftp(async s => { await new Promise<void>((res, rej) => { const st = s.createWriteStream(p, { flags: first ? "w" : "a" }); st.on("close", res); st.on("error", rej); st.end(buf); }); return true; });
+}
+export async function sizeOf(dir: string, cap = 600): Promise<number> {
+  let calls = 0; const walk = async (d: string): Promise<number> => {
+    if (calls++ > cap) return 0; let t = 0; const l = await list(d);
+    for (const f of l) t += f.dir ? await walk(d.replace(/\/$/, "") + "/" + f.name) : f.size; return t;
+  }; return walk(dir);
+}

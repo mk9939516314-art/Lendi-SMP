@@ -97,15 +97,31 @@ function Overview({ h }: A) {
 }
 
 function Console() {
-  const [log, setLog] = useState(""); const [c, setC] = useState(""); const [hist, setHist] = useState<string[]>([]); const [hi, setHi] = useState(-1); const [auto, setAuto] = useState(true); const ref = useRef<HTMLDivElement>(null);
-  const load = useCallback(async () => { try { const j = await call("log?n=400"); setLog(j.log); } catch {} }, []);
-  useEffect(() => { load(); const i = setInterval(() => auto && load(), 2500); return () => clearInterval(i); }, [load, auto]);
-  useEffect(() => { ref.current && (ref.current.scrollTop = ref.current.scrollHeight); }, [log]);
-  const send = async (x = c) => { if (!x.trim()) return; setHist(h => [x, ...h]); setHi(-1); setC(""); await act("cmd", { command: x }).catch(() => {}); setTimeout(load, 900); };
+  const [lines, setLines] = useState<string[]>([]); const [mode, setMode] = useState("…"); const [st, setSt] = useState<A>(null); const [status, setStatus] = useState("");
+  const [c, setC] = useState(""); const [hist, setHist] = useState<string[]>([]); const [hi, setHi] = useState(-1); const [auto, setAuto] = useState(true); const [flt, setFlt] = useState(""); const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let es: EventSource | null = null, dead = false, t: any;
+    const open = () => {
+      if (dead) return; es = new EventSource("/api/stream");
+      es.addEventListener("mode", (e: any) => setMode(JSON.parse(e.data)));
+      es.addEventListener("line", (e: any) => setLines(l => [...l, JSON.parse(e.data)].slice(-1500)));
+      es.addEventListener("snap", (e: any) => setLines(JSON.parse(e.data).split("\n")));
+      es.addEventListener("stats", (e: any) => setSt(JSON.parse(e.data)));
+      es.addEventListener("status", (e: any) => setStatus(JSON.parse(e.data)));
+      es.onerror = () => { es?.close(); t = setTimeout(open, 1200); };
+    };
+    if (auto) open(); return () => { dead = true; es?.close(); clearTimeout(t); };
+  }, [auto]);
+  useEffect(() => { ref.current && auto && (ref.current.scrollTop = ref.current.scrollHeight); }, [lines, auto]);
+  const send = async (x = c) => { if (!x.trim()) return; setHist(h => [x, ...h]); setHi(-1); setC(""); await act("cmd", { command: x }).catch(() => {}); };
   const col = (l: string) => /ERROR|Exception|SEVERE/.test(l) ? "e" : /WARN/.test(l) ? "w" : /joined|left the game|Done \(/.test(l) ? "i" : "";
   const quick = ["list", "save-all", "tps", "plugins", "whitelist reload", "say Server restart hone wala hai!", "time set day", "weather clear"];
-  return <><h2 className="px">CONSOLE</h2><div className="term glass" ref={ref}>{log.split("\n").map((l, i) => <div key={i} className={col(l)}>{l}</div>)}</div>
-    <div className="row" style={{ marginTop: 12 }}><input className="mono" style={{ fontSize: 18 }} placeholder="Command likho… (↑ history)" value={c} onChange={e => setC(e.target.value)} onKeyDown={e => { if (e.key === "Enter") send(); if (e.key === "ArrowUp") { const n = Math.min(hi + 1, hist.length - 1); setHi(n); setC(hist[n] || ""); } if (e.key === "ArrowDown") { const n = Math.max(hi - 1, -1); setHi(n); setC(hist[n] || ""); } }} /><Btn c="g" onClick={() => send()}>Send</Btn><span className="row"><Sw on={auto} set={setAuto} /><span className="sub">Live</span></span></div>
+  const shown = flt ? lines.filter(l => l.toLowerCase().includes(flt.toLowerCase())) : lines;
+  return <><h2 className="px">CONSOLE <span className={"tag " + (mode === "websocket" ? "" : "y")} style={{ fontFamily: "Inter" }}>{mode === "websocket" ? "● LIVE websocket" : mode === "polling" ? "● live (log poll)" : "connecting…"}</span> {status && <span className="tag" style={{ fontFamily: "Inter" }}>{status}</span>}</h2>
+    {st && <div className="row" style={{ marginBottom: 10 }}><span className="pill">CPU {st.cpu_absolute?.toFixed(1)}%</span><span className="pill">RAM {fmt(st.memory_bytes)}</span><span className="pill">↓ {fmt(st.network?.rx_bytes || 0)}</span><span className="pill">↑ {fmt(st.network?.tx_bytes || 0)}</span><span className="pill">{upt(st.uptime || 0)}</span></div>}
+    <div className="term glass" ref={ref}>{shown.map((l, i) => <div key={i} className={col(l)}>{l}</div>)}</div>
+    <div className="row" style={{ marginTop: 12 }}><input className="mono" style={{ fontSize: 18 }} placeholder="Command likho… (↑ history)" value={c} onChange={e => setC(e.target.value)} onKeyDown={e => { if (e.key === "Enter") send(); if (e.key === "ArrowUp") { const n = Math.min(hi + 1, hist.length - 1); setHi(n); setC(hist[n] || ""); } if (e.key === "ArrowDown") { const n = Math.max(hi - 1, -1); setHi(n); setC(hist[n] || ""); } }} /><Btn c="g" onClick={() => send()}>Send</Btn></div>
+    <div className="row" style={{ marginTop: 10 }}><input placeholder="🔎 log filter" style={{ maxWidth: 220 }} value={flt} onChange={e => setFlt(e.target.value)} /><Btn cls="s" onClick={() => setLines([])}>Clear</Btn><Btn cls="s" onClick={() => { const b = new Blob([lines.join("\n")]); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "console.log"; a.click(); }}>⬇ Save log</Btn><span className="row"><Sw on={auto} set={setAuto} /><span className="sub">Live / autoscroll</span></span></div>
     <div className="row" style={{ marginTop: 10 }}>{quick.map(q => <Btn key={q} cls="s" onClick={() => send(q)}>{q}</Btn>)}</div></>;
 }
 
@@ -115,7 +131,16 @@ function Files() {
   useEffect(() => { load(); }, [dir]);
   const path = (n: string) => (dir === "/" ? "" : dir) + "/" + n; const crumbs = dir.split("/").filter(Boolean);
   const open = async (f: A) => { if (f.dir) return setDir(path(f.name)); if (f.size > 2e6) return toastFn("Badi file – download karo", true); try { const j = await call("read?file=" + encodeURIComponent(path(f.name))); setEd({ name: f.name, file: path(f.name), text: j.text }); } catch (e: any) { toastFn(e.message, true); } };
-  const upl = async (fs: FileList) => { for (const f of Array.from(fs)) { if (f.size > 3.2e6) { toastFn(f.name + " 3MB+ hai – URL se Pull use karo", true); continue; } const b64 = await new Promise<string>(r => { const rd = new FileReader(); rd.onload = () => r((rd.result as string).split(",")[1]); rd.readAsDataURL(f); }); await act("upload", { file: path(f.name), b64 }, f.name + " upload ho gayi").catch(() => {}); } load(); };
+  const upl = async (fs: FileList) => { for (const f of Array.from(fs)) {
+    const b64 = (b: Blob) => new Promise<string>(r => { const rd = new FileReader(); rd.onload = () => r((rd.result as string).split(",")[1]); rd.readAsDataURL(b); });
+    try {
+      if (f.size <= 3.2e6) await call("upload", { file: path(f.name), b64: await b64(f) });
+      else { const CH = 2.5e6; for (let o = 0, n = 0; o < f.size; o += CH, n++) { toastFn(`${f.name}: ${Math.min(100, Math.round(o / f.size * 100))}%`); await call("upload-chunk", { file: path(f.name), first: n === 0, b64: await b64(f.slice(o, o + CH)) }); } }
+      toastFn(f.name + " upload ho gayi");
+    } catch (e: any) {
+      try { const u = (await call("upload-url")).attributes.url; const fd = new FormData(); fd.append("files", f, f.name); const r = await fetch(u + "&directory=" + encodeURIComponent(dir), { method: "POST", body: fd }); if (!r.ok) throw new Error("direct upload " + r.status); toastFn(f.name + " upload ho gayi (direct)"); }
+      catch (e2: any) { toastFn(f.name + ": " + e.message, true); }
+    } } load(); };
   return <><h2 className="px">FILES <span className="tag y" style={{ fontFamily: "Inter" }}>via {via || "…"}</span></h2>
     <div className="glass card"><div className="row" style={{ marginBottom: 12 }}>
       <span className="row" style={{ gap: 4 }}><Btn cls="s" onClick={() => setDir("/")}>🏠</Btn>{crumbs.map((c, i) => <Btn key={i} cls="s" onClick={() => setDir("/" + crumbs.slice(0, i + 1).join("/"))}>{c}</Btn>)}</span><div className="sp" />
@@ -173,17 +198,24 @@ function Modrinth({ type }: A) {
 }
 
 function Worlds() {
-  const [fl, setFl] = useState<A[]>([]); const [n, setN] = useState("");
-  useEffect(() => { call("ls?dir=/").then(j => setFl(j.files.filter((f: A) => f.dir && !["plugins", "logs", "mods", "config", "cache", "libraries", "versions", "crash-reports", "modpacks"].includes(f.name)))).catch(() => {}); }, []);
+  const [ws, setWs] = useState<A[] | null>(null); const [sz, setSz] = useState<A>({}); const [out, setOut] = useState(""); const [f, setF] = useState<A>({ name: "", env: "normal", type: "normal", seed: "", gen: "" }); const [imp, setImp] = useState(""); const [clone, setClone] = useState<A>({ a: "", b: "" }); const [bord, setBord] = useState("2000"); const [gr, setGr] = useState<A>({});
+  const load = () => call("worlds").then(j => setWs(j.worlds)).catch(e => { toastFn(e.message, true); setWs([]); }); useEffect(() => { load(); }, []);
   const run = (c: string, m?: string) => act("cmd", { command: c }, m || c);
-  const dims = ["world", "lobby", "survival", "lifesteal", "oneblock", "skyblock", "smp", "duels"];
-  return <><h2 className="px">WORLDS</h2><div className="grid">
-    <div className="glass card"><h3>Folders (root)</h3>{fl.map(f => <div key={f.name} className="row" style={{ marginBottom: 6 }}>📁 {f.name}<div className="sp" /></div>)}</div>
-    <div className="glass card"><h3>Multiverse</h3><div className="row"><Btn cls="s" onClick={() => run("mv list")}>mv list</Btn><Btn cls="s" onClick={() => run("save-all")}>save-all</Btn></div>
-      <div style={{ height: 10 }} /><input placeholder="world naam" value={n} onChange={e => setN(e.target.value)} /><div className="row" style={{ marginTop: 8 }}><Btn cls="s g" c="g" onClick={() => n && run(`mv create ${n} normal`)}>Create</Btn><Btn cls="s" onClick={() => n && run(`mv load ${n}`)}>Load</Btn><Btn cls="s" onClick={() => n && run(`mv unload ${n}`)}>Unload</Btn><Btn cls="s r" c="r" onClick={() => n && confirm(n + " delete?") && run(`mv delete ${n}`).then(() => run("mv confirm"))}>Delete</Btn></div></div>
-    <div className="glass card"><h3>Time / Weather</h3><div className="row">{["day", "noon", "night", "midnight"].map(t => <Btn key={t} cls="s" onClick={() => run("time set " + t)}>{t}</Btn>)}{["clear", "rain", "thunder"].map(t => <Btn key={t} cls="s" onClick={() => run("weather " + t)}>{t}</Btn>)}</div></div>
-    <div className="glass card"><h3>Difficulty</h3><div className="row">{["peaceful", "easy", "normal", "hard"].map(t => <Btn key={t} cls="s" onClick={() => run("difficulty " + t)}>{t}</Btn>)}</div><h3 style={{ marginTop: 14 }}>Gamerules</h3><div className="row">{[["keepInventory", "true"], ["keepInventory", "false"], ["doDaylightCycle", "false"], ["mobGriefing", "false"]].map(([a, b]) => <Btn key={a + b} cls="s" onClick={() => run(`gamerule ${a} ${b}`)}>{a}={b}</Btn>)}</div></div>
-    <div className="glass card"><h3>Quick world tp (console: Player → world)</h3><div className="sub">Use console: <span className="kbd">mvtp &lt;player&gt; {dims.join(" | ")}</span></div></div></div></>;
+  const mv = async (c: string) => { try { const j = await call("mvlist", { command: c }); setOut(j.log); } catch (e: any) { toastFn(e.message, true); } };
+  const rules = ["keepInventory", "doDaylightCycle", "doWeatherCycle", "doMobSpawning", "mobGriefing", "doFireTick", "pvp", "doImmediateRespawn", "naturalRegeneration", "showDeathMessages", "announceAdvancements", "doInsomnia", "fallDamage", "fireDamage", "drowningDamage", "doEntityDrops", "doMobLoot", "doTileDrops", "commandBlockOutput", "doPatrolSpawning", "doTraderSpawning", "freezeDamage", "forgiveDeadPlayers", "universalAnger"];
+  return <><h2 className="px">WORLDS</h2>
+    <div className="glass card" style={{ marginBottom: 16 }}><h3>Folders mein worlds ({ws?.length ?? "…"})</h3>{!ws ? <div className="skel" /> : <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(270px,1fr))" }}>{ws.map(w => { const key = w.path; return <div key={key} className="glass card hov" style={{ padding: 14 }}><div className="row"><b>🌍 {w.name}</b><span className="tag y">{w.kind}</span></div><div className="sub" style={{ margin: "6px 0 10px" }}>{w.path}{sz[key] != null ? " • " + fmt(sz[key]) : ""}</div><div className="row" style={{ gap: 6 }}>
+      <Btn cls="s" onClick={async () => { setSz((x: A) => ({ ...x, [key]: null })); try { const j = await call("size?dir=" + encodeURIComponent(w.path)); setSz((x: A) => ({ ...x, [key]: j.bytes })); } catch (e: any) { toastFn(e.message, true); } }}>📏 Size</Btn>
+      <Btn cls="s" onClick={() => act("compress", { root: w.path.slice(0, w.path.lastIndexOf("/")) || "/", files: [w.name] }, "Zip ban rahi hai (Files me dikhegi)")}>🗜 Zip backup</Btn>
+      <Btn cls="s" onClick={() => run(`mvtp ${w.name}`)}>⤴ TP me</Btn><Btn cls="s" onClick={() => run(`mv load ${w.name}`)}>Load</Btn><Btn cls="s" onClick={() => run(`mv unload ${w.name}`)}>Unload</Btn>
+      <Btn cls="s r" c="r" onClick={() => confirm(w.name + " folder DELETE? (pehle unload karo)") && confirm("Pakka? wapas nahi aayega") && act("delete", { paths: [w.path] }, "Delete ho gaya").then(load)}>🗑</Btn></div></div>; })}</div>}</div>
+    <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))" }}>
+      <div className="glass card"><h3>Multiverse</h3><div className="row"><Btn cls="s" onClick={() => mv("mv list")}>mv list</Btn><Btn cls="s" onClick={() => run("save-all", "save-all")}>save-all</Btn><Btn cls="s" onClick={() => mv("mv who")}>mv who</Btn><Btn cls="s" onClick={() => mv("mv info")}>mv info</Btn></div>{out && <pre className="mono" style={{ fontSize: 16, marginTop: 10, maxHeight: 200, overflow: "auto", whiteSpace: "pre-wrap" }}>{out}</pre>}</div>
+      <div className="glass card"><h3>Create world</h3><input placeholder="naam" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /><div className="row" style={{ margin: "8px 0" }}><select value={f.env} onChange={e => setF({ ...f, env: e.target.value })}>{["normal", "nether", "end"].map(x => <option key={x}>{x}</option>)}</select><select value={f.type} onChange={e => setF({ ...f, type: e.target.value })}>{["normal", "flat", "large_biomes", "amplified"].map(x => <option key={x}>{x}</option>)}</select></div><div className="row"><input placeholder="seed (optional)" value={f.seed} onChange={e => setF({ ...f, seed: e.target.value })} /><input placeholder="generator (VoidGen…)" value={f.gen} onChange={e => setF({ ...f, gen: e.target.value })} /></div><div style={{ height: 8 }} /><Btn c="g" onClick={() => f.name && run(`mv create ${f.name} ${f.env} -t ${f.type}${f.seed ? " -s " + f.seed : ""}${f.gen ? " -g " + f.gen : ""}`).then(() => setTimeout(load, 4000))}>＋ Create</Btn></div>
+      <div className="glass card"><h3>Import / Clone / Remove</h3><div className="row"><input placeholder="folder naam" value={imp} onChange={e => setImp(e.target.value)} /><Btn cls="s" onClick={() => imp && run(`mv import ${imp} normal`)}>Import</Btn></div><div className="row" style={{ marginTop: 8 }}><input placeholder="source" value={clone.a} onChange={e => setClone({ ...clone, a: e.target.value })} /><input placeholder="naya naam" value={clone.b} onChange={e => setClone({ ...clone, b: e.target.value })} /><Btn cls="s" onClick={() => clone.a && clone.b && run(`mv clone ${clone.a} ${clone.b}`)}>Clone</Btn></div><div className="row" style={{ marginTop: 8 }}><Btn cls="s" onClick={() => imp && run(`mv remove ${imp}`)}>mv remove</Btn><Btn cls="s r" c="r" onClick={() => imp && confirm(imp + " mv delete?") && run(`mv delete ${imp}`).then(() => run("mv confirm"))}>mv delete</Btn></div></div>
+      <div className="glass card"><h3>Time / Weather / Difficulty</h3><div className="row">{["day", "noon", "night", "midnight"].map(t => <Btn key={t} cls="s" onClick={() => run("time set " + t)}>{t}</Btn>)}{["clear", "rain", "thunder"].map(t => <Btn key={t} cls="s" onClick={() => run("weather " + t)}>{t}</Btn>)}</div><div className="row" style={{ marginTop: 8 }}>{["peaceful", "easy", "normal", "hard"].map(t => <Btn key={t} cls="s" onClick={() => run("difficulty " + t)}>{t}</Btn>)}</div></div>
+      <div className="glass card"><h3>Spawn / Border / Seed</h3><div className="row"><Btn cls="s" onClick={() => run("setworldspawn")}>setworldspawn (mere pos)</Btn><Btn cls="s" onClick={() => run("seed")}>seed</Btn></div><div className="row" style={{ marginTop: 8 }}><input value={bord} onChange={e => setBord(e.target.value)} style={{ maxWidth: 110 }} /><Btn cls="s" onClick={() => run("worldborder set " + bord)}>Border set</Btn><Btn cls="s" onClick={() => run("worldborder get")}>get</Btn></div></div>
+      <div className="glass card" style={{ gridColumn: "1/-1" }}><h3>Gamerules</h3><div className="row">{rules.map(r => <div key={r} className="row" style={{ gap: 6, background: "#0004", padding: "5px 10px", borderRadius: 10 }}><span className="sub" style={{ color: "#fff" }}>{r}</span><Sw on={gr[r] === true} set={(v: boolean) => { setGr({ ...gr, [r]: v }); run(`gamerule ${r} ${v}`); }} /></div>)}</div><div className="sub" style={{ marginTop: 8 }}>Toggle turant gamerule command bhejta hai (jis world me console chalti hai uske liye).</div></div></div></>;
 }
 
 function Props() {

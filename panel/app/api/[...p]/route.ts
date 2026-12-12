@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import * as M from "@/lib/mc";
+import { liveStream } from "@/lib/stream";
 export const runtime = "nodejs"; export const maxDuration = 60; export const dynamic = "force-dynamic";
 
 const tokenOf = () => crypto.createHash("sha256").update((process.env.PANEL_PASSWORD || "") + ":lendi-panel").digest("hex");
@@ -25,6 +26,23 @@ async function handle(r: NextRequest, ctx: { params: Promise<{ p: string[] }> })
     if (!authed(r)) return J({ error: "Login chahiye" }, 401);
     const { api, sp } = M;
     switch (route) {
+      case "stream": return liveStream();
+      case "upload-chunk": await M.appendSftp(body.file, Buffer.from(body.b64, "base64"), !!body.first); return J({ ok: true });
+      case "upload-url": return J(await api(sp("/files/upload")));
+      case "size": return J({ bytes: await M.sizeOf(u.get("dir")!) });
+      case "worlds": {
+        const out: any[] = []; const root = await M.list("/").catch(() => []);
+        for (const f of root) if (f.dir) { const sub = await M.list("/" + f.name).catch(() => [] as any[]); if (sub.some((x: any) => x.name === "level.dat") || sub.some((x: any) => x.name === "region")) out.push({ name: f.name, path: "/" + f.name, kind: "root" }); }
+        const dims = await M.list("/world/dimensions/minecraft").catch(() => []); for (const f of dims) if (f.dir) out.push({ name: f.name, path: "/world/dimensions/minecraft/" + f.name, kind: "dimension" });
+        const dims2 = await M.list("/world/dimensions").catch(() => []); for (const f of dims2) if (f.dir && f.name !== "minecraft") out.push({ name: f.name, path: "/world/dimensions/" + f.name, kind: "namespace" });
+        return J({ worlds: out });
+      }
+      case "mvlist": { await M.cmd(body.command || "mv list"); await new Promise(x => setTimeout(x, 2200)); return J({ log: (await M.logTail(40)) }); }
+      case "batch": {
+        const res: any[] = []; for (const st of body.steps || []) { const rq = new NextRequest(new URL("/api/" + st.route, r.url), { method: st.body ? "POST" : "GET", headers: r.headers, body: st.body ? JSON.stringify(st.body) : undefined });
+          const rr = await handle(rq, { params: Promise.resolve({ p: st.route.split("?")[0].split("/") }) }); res.push({ route: st.route, status: rr.status, data: await rr.json().catch(() => null) }); }
+        return J({ results: res });
+      }
       case "health": return J(await M.health());
       case "resources": return J((await api(sp("/resources"))).attributes);
       case "server": { const s = (await api(sp(""))).attributes; return J(s); }
