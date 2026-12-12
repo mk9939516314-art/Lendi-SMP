@@ -2,7 +2,7 @@ name: LendiCore
 main: lendi.Core
 version: 1.0
 api-version: '1.21'
-softdepend: [Geyser-Spigot]
+softdepend: []
 description: Lendi SMP - per-world last location, hub, lobby void
 commands:
   lendigo:
