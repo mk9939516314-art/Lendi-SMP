@@ -25,5 +25,5 @@ jobs:
           )
           echo "paper-api $V"; grep -o "<version>26[^<]*" meta.xml | tail -5
           cd lendicore && mvn -q -B -Dpaper.version=$V package && ls -la target/*.jar && cp target/LendiCore.jar ../LendiCore.jar
-      - run: python -u final28.py
+      - run: python -u final29.py
         env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}

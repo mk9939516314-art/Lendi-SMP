@@ -2,7 +2,7 @@ lobby-world: lobby
 lobby-spawn: "0.5,100.0,0.5,180,0"
 void-y: 40
 groups:
-  hub: [lobby, bedwars, bw_solo, bw_duo, bw_squad, pvp]
+  hub: [lobby, bedwars, bw_solo, bw_duo, bw_squad, pvp, duels]
   survival: [survival, survival_nether, survival_the_end]
   lifesteal: [lifesteal, lifesteal_nether, lifesteal_the_end]
   oneblock: [oneblock_world, oneblock_world_nether, oneblock_world_the_end]
@@ -12,4 +12,5 @@ groups:
 spawns:
   smp: "smp,1.5,68.0,-57.5,0,0"
 
-bot-worlds: [pvp, lobby, bedwars]
+smp-allowed: [redshotog, spiderxswastik, void21738]
+visible-commands: [lobby, hub, l, leave, bot, bots, practice, lq, duel, accept, deny, msg, tell, w, r, reply, tpa, tpaccept, tpdeny, tpahere, home, homes, sethome, delhome, back, ob, island, is, oneblock, bw, bedwars, help, list, spawn, trust, untrust, accesstrust, containertrust, abandonclaim, claimslist, trapped, lifesteal, mail, rules, ignore, nick]

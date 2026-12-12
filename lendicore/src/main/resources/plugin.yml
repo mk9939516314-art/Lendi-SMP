@@ -2,7 +2,7 @@ name: LendiCore
 main: lendi.Core
 version: 1.0
 api-version: '1.21'
-softdepend: [Geyser-Spigot, Duels]
+softdepend: [Geyser-Spigot]
 description: Lendi SMP - per-world last location, hub, lobby void
 commands:
   lendigo:
@@ -24,7 +24,13 @@ commands:
     description: Duels queue
     usage: /lq <kit|leave>
     aliases: [lendiqueue]
-  lendiscan:
-    description: scan duels arenas
-    usage: /lendiscan
-    permission: lendicore.admin
+    smp:
+    description: Private SMP
+  duel:
+    description: Challenge a player
+  accept:
+    description: Accept duel
+  deny:
+    description: Deny duel
+  leave:
+    description: Leave duel or practice

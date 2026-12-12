@@ -14,7 +14,7 @@ import java.util.*;
 public class Core extends JavaPlugin implements Listener {
     private final Map<String, String> groupOf = new HashMap<>();
     private final Map<String, List<String>> groups = new LinkedHashMap<>();
-    Arenas arenas;
+    DuelEngine engine; Set<String> smpAllowed = new HashSet<>();
     final Map<String, Deque<UUID>> queues = new HashMap<>();
     final Map<UUID, String> inQ = new HashMap<>();
     private File file;
@@ -30,17 +30,16 @@ public class Core extends JavaPlugin implements Listener {
         file = new File(getDataFolder(), "locations.yml");
         data = YamlConfiguration.loadConfiguration(file);
         Bukkit.getPluginManager().registerEvents(this, this);
-        try { Bukkit.getPluginManager().registerEvents(new Forms(this), this); getLogger().info("Bedrock forms ON"); }
-        catch (Throwable t) { getLogger().warning("Bedrock forms OFF: " + t); }
-        new Bots(this).init();
-        arenas = new Arenas(this); arenas.init();
+        engine = new DuelEngine(this); engine.init();
+        smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
     }
 
-    @Override public void onDisable() { save(); }
+    @Override public void onDisable() { if (engine != null) engine.shutdown(); save(); }
 
     private void save() { try { data.save(file); } catch (Exception e) { getLogger().warning("save failed: " + e); } }
 
+    String groupName(World w) { return group(w); }
     private String group(World w) { return w == null ? null : groupOf.get(w.getName()); }
 
     private void remember(Player p, Location l) {
@@ -59,7 +58,7 @@ public class Core extends JavaPlugin implements Listener {
                 a.length > 4 ? Float.parseFloat(a[4]) : 0f, a.length > 5 ? Float.parseFloat(a[5]) : 0f);
     }
 
-    private Location lobby() {
+    Location lobby() {
         World w = Bukkit.getWorld(getConfig().getString("lobby-world", "lobby"));
         if (w == null) return null;
         Location l = parse(w.getName() + "," + getConfig().getString("lobby-spawn", "0.5,100,0.5,0,0"));
@@ -99,38 +98,30 @@ public class Core extends JavaPlugin implements Listener {
         e.setTo(l);
     }
 
+    @EventHandler public void onCmdSend(PlayerCommandSendEvent e) {
+        Player p = e.getPlayer();
+        if (p.isOp() || p.hasPermission("lendicore.admin")) return;
+        Set<String> ok = new HashSet<>(); for (String x : getConfig().getStringList("visible-commands")) ok.add(x.toLowerCase());
+        e.getCommands().removeIf(c -> !ok.contains(c.toLowerCase()));
+    }
+
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         if (c.getName().equals("hub")) {
             if (!(s instanceof Player p)) return true;
             Location l = lobby();
+            if (engine != null && engine.busy(p)) { engine.leaveAll(p, true); return true; }
             if (l == null) { p.sendMessage("Lobby abhi load nahi hai."); return true; }
             p.teleportAsync(l);
             return true;
         }
-        if (c.getName().equals("lq")) {
+        if (c.getName().equals("smp")) {
             if (!(s instanceof Player p)) return true;
-            String arg = a.length > 0 ? a[0].toLowerCase() : "";
-            if (arg.equals("leave") || arg.isEmpty()) {
-                String k = inQ.remove(p.getUniqueId());
-                if (k != null) queues.getOrDefault(k, new ArrayDeque<>()).remove(p.getUniqueId());
-                p.sendMessage(k != null ? "§cQueue se bahar aa gaye." : "§7Tum queue me nahi ho.");
-                return true;
-            }
-            if (inQ.containsKey(p.getUniqueId())) { p.sendMessage("§cPehle se queue me ho (§e" + inQ.get(p.getUniqueId()) + "§c). Bahar aane ke liye §f/lq leave"); return true; }
-            Deque<UUID> dq = queues.computeIfAbsent(arg, x -> new ArrayDeque<>());
-            Player other = null;
-            while (!dq.isEmpty()) { Player o = Bukkit.getPlayer(dq.poll()); if (o != null && o.isOnline() && o != p) { other = o; break; } }
-            if (other != null) {
-                inQ.remove(other.getUniqueId());
-                p.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + other.getName() + " §7(" + arg + ")");
-                other.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + p.getName() + " §7(" + arg + ")");
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "duel admin start " + other.getName() + " " + p.getName() + " " + arg);
-            } else {
-                dq.add(p.getUniqueId()); inQ.put(p.getUniqueId(), arg);
-                p.sendMessage("§a§lQUEUE §7» Tum queue me ho (kit §b" + arg + "§7). §eWaiting for another player...");
-                p.sendMessage("§7Dusra player aate hi match turant shuru hoga! §8(/lq leave = bahar)");
-                p.sendActionBar(net.kyori.adventure.text.Component.text("§eQueue: " + arg + " - waiting for another player..."));
-            }
+            if (!p.isOp() && !smpAllowed.contains(p.getName().toLowerCase())) { p.sendMessage("§cPrivate SMP sirf allowed players ke liye hai."); return true; }
+            if (engine != null && engine.busy(p)) { p.sendMessage("§cPehle /leave karo."); return true; }
+            Location l = parse(data.getString(p.getUniqueId() + ".smp"));
+            if (l == null || l.getWorld() == null) l = defaultSpawn("smp");
+            if (l == null) { p.sendMessage("§cSMP world abhi load nahi hai."); return true; }
+            p.teleportAsync(l);
             return true;
         }
         if (c.getName().equals("lendirun")) {
