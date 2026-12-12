@@ -1,0 +1,15 @@
+name: panelctl
+on:
+  workflow_dispatch:
+    inputs:
+      route: {description: "API route e.g. health, ls?dir=/plugins, cmd", required: true}
+      body: {description: "JSON body (POST) ya khaali (GET)", required: false, default: ""}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: call panel
+        env: {U: "${{ secrets.PANEL_URL_APP }}", T: "${{ secrets.PANEL_ADMIN_TOKEN }}", R: "${{ inputs.route }}", B: "${{ inputs.body }}"}
+        run: |
+          if [ -n "$B" ]; then curl -sS -m 90 -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d "$B" "$U/api/$R"; else curl -sS -m 90 -H "Authorization: Bearer $T" "$U/api/$R"; fi; echo
