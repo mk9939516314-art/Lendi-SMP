@@ -162,3 +162,16 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;wi
 }
 @media(max-width:700px){.hide-m{display:none}.brand span.nm{display:inline}.status .chip:nth-child(4){display:none}}
 @media(max-width:560px){.brand span.nm{display:none}}
+
+/* ====== stability pass ====== */
+.app{height:100%}
+.scrim{top:0;left:0;right:0;bottom:0;width:auto;height:auto}
+.term{height:clamp(240px,52svh,640px)}
+.skel.tall{height:150px}
+.chip{min-width:44px;justify-content:center}
+.navi.off{opacity:.6}.navi.off .slot{border-style:dashed}
+.moregrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mi{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:6px;color:var(--tx);font:500 13px Inter;cursor:pointer;transition:.2s}
+.mi:hover,.mi.on{background:rgba(108,191,58,.14);border-color:rgba(108,191,58,.45)}.mi.off{opacity:.55}
+.mi .slot{width:40px;height:40px;display:grid;place-items:center;background:#1c1c1d;border:2px solid #0a0a0a;box-shadow:inset 2px 2px 0 rgba(255,255,255,.12),inset -2px -2px 0 rgba(0,0,0,.5)}
+@media(max-width:900px){.navi{flex:1;min-width:0}.nav{justify-content:space-around;scroll-snap-type:none}}

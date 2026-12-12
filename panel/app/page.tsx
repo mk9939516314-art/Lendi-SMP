@@ -20,11 +20,6 @@ const TABS: [string, string, string][] = [
 export default function Page() {
   const [auth, setAuth] = useState<boolean | null>(null);
   useEffect(() => { call("me").then(j => setAuth(j.authed)).catch(() => setAuth(false)); }, []);
-  useEffect(() => {
-    const set = () => document.documentElement.style.setProperty("--app-h", Math.round(window.visualViewport?.height || window.innerHeight) + "px");
-    set(); window.addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); window.addEventListener("orientationchange", set);
-    return () => { window.removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); window.removeEventListener("orientationchange", set); };
-  }, []);
   return <>
     <div className="app"><World />
       {auth === null ? null : !auth ? <div className="scroll full"><Login done={() => setAuth(true)} /></div> : <App out={async () => { await call("logout", {}); setAuth(false); }} />}
@@ -49,6 +44,10 @@ function App({ out }: A) {
   const poll = useCallback(async () => { try { setH(await call("health")); } catch (e: any) { if (/Sign in/.test(e.message)) location.reload(); } setLoading(false); }, []);
   useEffect(() => { poll(); const i = setInterval(poll, 8000); return () => clearInterval(i); }, [poll]);
   const f = h?.features || {};
+  const [mob, setMob] = useState(false); const [more, setMore] = useState(false);
+  useEffect(() => { const m = window.matchMedia("(max-width:900px)"); const u = () => setMob(m.matches); u(); m.addEventListener("change", u); return () => m.removeEventListener("change", u); }, []);
+  const go = (k: string, nm: string, ft: string) => { if (f[ft] || loading) { setTab(k); setMore(false); } else toast(nm + " needs the API or SSH, which are currently unreachable.", true); };
+  const item = (k: string, nm: string, ft: string) => { const ok = loading || f[ft]; return <div key={k} role="button" tabIndex={0} className={"navi " + (tab === k ? "on " : "") + (ok ? "" : "off")} onClick={() => go(k, nm, ft)} onKeyDown={e => e.key === "Enter" && go(k, nm, ft)}><span className="slot"><Icon n={k} /></span><span>{nm}</span></div>; };
   const chip = (ok: boolean, label: string, ms?: number, tip?: string) => <div className={"chip " + (ok ? "ok" : "err")} title={tip}><span className="sq" /><span>{label}</span>{ok && ms ? <span className="lbl dim">{ms} ms</span> : null}</div>;
   const state = h?.state;
   return <>
@@ -58,13 +57,14 @@ function App({ out }: A) {
         <div className={"chip " + (state === "running" ? "ok" : "err")}><span className="sq" /><span className="lbl" style={{ textTransform: "capitalize" }}>{state || "Unknown"}</span></div></> : <div className="chip"><span className="sq" />Checking</div>}
         <span className="hide-m"><Btn c="gh" sm ico title="Refresh status" onClick={poll}><Icon n="refresh" /></Btn></span><Btn c="gh" sm ico title="Sign out" onClick={out}><Icon n="logout" /></Btn></div></header>
     <div className="body">
-      <nav className="nav panel" aria-label="Sections">{TABS.map(([k, nm, ft]) => { const on = loading || f[ft]; return <div key={k} role="button" tabIndex={0} className={"navi " + (tab === k ? "on " : "") + (on ? "" : "off")} onClick={() => on ? setTab(k) : toast(nm + " is unavailable while both API and SSH are down.", true)} onKeyDown={e => e.key === "Enter" && on && setTab(k)}><span className="slot"><Icon n={k === "overview" ? "overview" : k} /></span><span>{nm}</span></div>; })}</nav>
+      <nav className="nav panel" aria-label="Sections">{(mob ? TABS.slice(0, 4) : TABS).map(([k, nm, ft]) => item(k, nm, ft))}
+        {mob && <div role="button" tabIndex={0} className={"navi " + (TABS.slice(4).some(t => t[0] === tab) ? "on" : "")} onClick={() => setMore(true)}><span className="slot"><Icon n="plus" /></span><span>More</span></div>}</nav>
       <div className="scroll"><main className="view" key={tab}>
-        {h && !h.api.ok && !h.ssh.ok && <div className="warnbar"><Icon n="alert" /><div><b>The host node is unreachable.</b> It may be under maintenance. Status is checked every few seconds and features unlock automatically as soon as the API or SSH responds.</div></div>}
         {tab === "overview" && <Overview h={h} />}{tab === "console" && <Console />}{tab === "files" && <Files />}{tab === "players" && <Players />}
         {tab === "plugins" && <Plugins kind="plugins" />}{tab === "mods" && <Plugins kind="mods" />}{tab === "modpacks" && <Modrinth type="modpack" />}
         {tab === "worlds" && <Worlds />}{tab === "properties" && <Props />}{tab === "startup" && <Startup />}{tab === "backups" && <Backups />}{tab === "settings" && <Settings />}
-      </main></div></div></>;
+      </main></div></div>
+    {more && <Sheet onClose={() => setMore(false)} small><h3 className="lab">All sections</h3><div className="moregrid">{TABS.map(([k, nm, ft]) => { const ok = loading || f[ft]; return <button key={k} className={"mi " + (tab === k ? "on " : "") + (ok ? "" : "off")} onClick={() => go(k, nm, ft)}><span className="slot"><Icon n={k} /></span>{nm}</button>; })}</div></Sheet>}</>;
 }
 
 function Overview({ h }: A) {
@@ -74,10 +74,12 @@ function Overview({ h }: A) {
   const r = h?.res; const lim = sv?.limits || {}; const mp = r && lim.memory ? r.memory_bytes / 1048576 / lim.memory * 100 : 0; const dp = r && lim.disk ? r.disk_bytes / 1048576 / lim.disk * 100 : 0;
   const alloc = sv?.relationships?.allocations?.data?.[0]?.attributes;
   const pw = async (s: string, t: string, c: string, ic: string) => { if (await confirmDlg(`${t} the server?`, c === "dn", t)) act("power", { signal: s }, `${t} signal sent.`); };
+  const down = h && !h.api.ok && !h.ssh.ok;
   return <><Head t={sv?.name || "Overview"} d={sv ? `${sv.node || ""} · ${alloc?.ip_alias || "paid34.skilloraclouds.com"}:${alloc?.port || 25589} · Bedrock port 25618` : "Live status of your server."} />
+    {down && <div className="warnbar"><Icon n="alert" /><div><b>The host node is unreachable.</b> It may be under maintenance. Status refreshes every few seconds, and features unlock automatically as soon as the API or SSH responds.</div></div>}
     <div className="panel pad" style={{ marginBottom: 16 }}><div className="row"><h3 className="lab" style={{ margin: 0 }}>Power</h3><div className="sp" /><div className="power">
       <Btn c="pr" onClick={() => pw("start", "Start", "pr", "play")}><Icon n="play" />Start</Btn><Btn c="wn" onClick={() => pw("restart", "Restart", "wn", "restart")}><Icon n="restart" />Restart</Btn><Btn c="dn" onClick={() => pw("stop", "Stop", "dn", "stop")}><Icon n="stop" />Stop</Btn><Btn c="gh" onClick={() => pw("kill", "Force kill", "dn", "kill")}><Icon n="kill" />Kill</Btn></div></div></div>
-    {!r ? <div className="grid"><div className="skel" /><div className="skel" /><div className="skel" /><div className="skel" /></div> :
+    {!r ? <div className="grid">{[0, 1, 2, 3].map(i => <div key={i} className="skel tall" />)}</div> :
       <div className="grid">
         <div className="panel pad lift"><h3 className="lab">CPU</h3><div className="stat">{r.cpu_absolute.toFixed(1)}<small>%</small></div><Spark data={hist.cpu} color="#4dd2c4" /></div>
         <div className="panel pad lift"><h3 className="lab">Memory</h3><div className="stat">{fmt(r.memory_bytes)}</div><div className="mut" style={{ fontSize: 13, marginTop: 4 }}>of {lim.memory ? fmt(lim.memory * 1048576) : "unlimited"}</div><Xp v={mp} /></div>
