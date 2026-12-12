@@ -1,6 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import World from "./world";
+import dynamic from "next/dynamic";
+const World = dynamic(() => import("./voxel"), { ssr: false });
 import { Icon, Logo, Btn, Switch, Spark, Xp, Overlays, Sheet, Head, toast, confirmDlg, promptDlg } from "./ui";
 
 type A = any;

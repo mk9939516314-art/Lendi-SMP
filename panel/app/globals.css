@@ -175,3 +175,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;wi
 .mi:hover,.mi.on{background:rgba(108,191,58,.14);border-color:rgba(108,191,58,.45)}.mi.off{opacity:.55}
 .mi .slot{width:40px;height:40px;display:grid;place-items:center;background:#1c1c1d;border:2px solid #0a0a0a;box-shadow:inset 2px 2px 0 rgba(255,255,255,.12),inset -2px -2px 0 rgba(0,0,0,.5)}
 @media(max-width:900px){.navi{flex:1;min-width:0}.nav{justify-content:space-around;scroll-snap-type:none}}
+
+.world::after{background:linear-gradient(180deg,rgba(8,10,8,.55) 0,rgba(8,10,8,.18) 38%,rgba(8,10,8,.5) 100%)}
+.world canvas{opacity:1}
