@@ -30,7 +30,7 @@ public class Core extends JavaPlugin implements Listener {
         file = new File(getDataFolder(), "locations.yml");
         data = YamlConfiguration.loadConfiguration(file);
         Bukkit.getPluginManager().registerEvents(this, this);
-        engine = new DuelEngine(this); engine.init();
+        engine = new DuelEngine(this); engine.init(); new ShopNpc(this).init();
         smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
     }
