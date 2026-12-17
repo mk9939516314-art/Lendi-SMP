@@ -5,10 +5,10 @@ export const ENV = () => ({
   panel: process.env.PANEL_URL || "https://panel.skilloraclouds.com",
   key: (process.env.PANEL_KEY || "").trim(),
   sid: process.env.SERVER_ID || "a8cf0a4a",
-  host: process.env.SFTP_HOST || "paid34.skilloraclouds.com",
+  host: process.env.SFTP_HOST || "paid40.skilloraclouds.com",
   port: Number(process.env.SFTP_PORT || 2022),
   user: process.env.SFTP_USER || "redshotog.a8cf0a4a",
-  gport: Number(process.env.GAME_PORT || 25589),
+  gport: Number(process.env.GAME_PORT || 20055),
 });
 
 const to = (ms: number) => AbortSignal.timeout(ms);

@@ -11,7 +11,7 @@ def port(h, p):
 n = 0
 print("=== WAIT: node reachable hone tak poll (SFTP 2022 + panel API) ===", flush=True)
 while True:
-    n += 1; ok_sftp = port("paid34.skilloraclouds.com", 2022); st = None
+    n += 1; ok_sftp = port("paid40.skilloraclouds.com", 2022); st = None
     try: st = M.state()
     except Exception as e: st = "ERR " + str(e)[:60]
     if n % 3 == 1 or (ok_sftp and not st.startswith("ERR")): print(f"poll#{n} +{int(time.time()-T0)}s sftp={ok_sftp} api={st}", flush=True)
