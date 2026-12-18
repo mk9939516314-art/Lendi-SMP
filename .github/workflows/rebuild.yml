@@ -1,0 +1,33 @@
+name: rebuild
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "25"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install paramiko pyyaml nbtlib numpy
+      - name: build LendiCore
+        run: |
+          curl -s https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml -o meta.xml
+          V=$(python3 -c 'import re;v=re.findall(r"<version>([^<]+)</version>",open("meta.xml").read());c=[x for x in v if x.startswith("26.3")] or v;print(c[-1])')
+          echo "paper-api $V"
+          cd lendicore && mvn -q -B -Dpaper.version=$V package && cp target/LendiCore.jar ../LendiCore.jar && ls -la ../LendiCore.jar
+      - name: rebuild base
+        id: base
+        continue-on-error: true
+        run: python -u rebuild.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}
+      - name: final30 (duels, shop, lifesteal)
+        id: f30
+        continue-on-error: true
+        run: python -u final30.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}
+      - name: post (chunky, verify)
+        continue-on-error: true
+        run: python -u postbuild.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}
