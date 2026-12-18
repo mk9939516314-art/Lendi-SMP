@@ -5,8 +5,8 @@ import os, re, glob, gzip, struct, zipfile
 import yaml
 
 PANEL = "https://panel.skilloraclouds.com"
-PORT = 25589            # Java
-HOST = "paid34.skilloraclouds.com"
+PORT = 20055            # Java
+HOST = "paid40.skilloraclouds.com"
 BEDROCK_PREF = [25618, 25643]
 MC = "26.3"
 UA = "redshot-mcsetup/1.0"

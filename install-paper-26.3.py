@@ -5,9 +5,9 @@ import urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone
 
 PANEL = "https://panel.skilloraclouds.com"
-PORT = 25589
+PORT = 20055
 MC = "26.3"
-HOST = "paid34.skilloraclouds.com"
+HOST = "paid40.skilloraclouds.com"
 UA = "redshot-mcsetup/1.0"
 KEY = os.environ.get("PANEL_KEY", "").strip()
 TARGET_JAR = os.environ.get("SERVER_JARFILE", "server.jar").strip()

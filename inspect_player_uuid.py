@@ -3,7 +3,7 @@
 import hashlib, json, os, sys, time, urllib.parse, urllib.request, urllib.error, uuid
 
 PANEL = "https://panel.skilloraclouds.com"
-JAVA_PORT = int(os.environ.get("JAVA_PORT", "25589"))
+JAVA_PORT = int(os.environ.get("JAVA_PORT", "20055"))
 PLAYER = "RedshotOG"
 SUPPLIED_UUID = "f8847e71-5e87-3398-a509-4846463ebf39"
 KEY = os.environ.get("PANEL_KEY", "").strip()

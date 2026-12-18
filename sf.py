@@ -1,5 +1,5 @@
 import os, io, re, time, paramiko
-HOST, PORT, USER = "paid34.skilloraclouds.com", 2022, "redshotog.a8cf0a4a"
+HOST, PORT, USER = "paid40.skilloraclouds.com", 2022, "redshotog.a8cf0a4a"
 def load_key():
     raw = os.environ.get("SFTP_KEY", "")
     m = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", raw.replace("\\n", "\n"), re.S)
