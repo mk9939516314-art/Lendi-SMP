@@ -1,9 +1,5 @@
-import sf
+import os, re, mcsetup as M, sf
+M.KEY = os.environ["PANEL_KEY"].strip(); M.SID = "a8cf0a4a"
 c = sf.connect()
-for d in ("duels", "lobby", "smp", "bw_solo", "survival"):
-    p = f"/world/dimensions/minecraft/{d}/region"
-    try: fs = c.listdir_attr(p); print(d, len(fs), "regions,", sum(e.st_size for e in fs) // 1024, "KB")
-    except Exception as e: print(d, "ERR", e)
-try: print("players/data:", len(c.listdir("/world/players/data")), "files")
-except Exception as e: print("pd ERR", e)
-print("plugins:", len([e for e in c.listdir("/plugins") if e.endswith(".jar")]), "jars")
+L = c.open("/logs/latest.log").read().decode("utf8","replace").splitlines()
+print("\n".join(l[:190] for l in L if re.search(r"LuckPerms|lp |permission|Set |denied|Unknown", l, re.I))[-3500:])
