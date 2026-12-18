@@ -174,6 +174,20 @@ def _():
             b = s[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)]
             if b not in (0, 8, 9, 10, 11, 31, 18, 161, 78): return y
         return None
+    SECS = {k: {int(sc["Y"]): bytes(b & 255 for b in sc["Blocks"]) for sc in ch["Sections"]} for k, ch in CH.items()}
+    def bid(x, y, z):
+        sc = SECS.get((x >> 4, z >> 4))
+        if sc is None: return -1
+        sec = sc.get(y >> 4)
+        return 0 if sec is None else sec[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)]
+    NOSOLID = {0, 8, 9, 10, 11, 31, 37, 38, 50, 171, 78, 175, 106, 65, 66, 27, 28, 55, 69, 70, 72, 77, 131, 143, 6, -1}
+    def house_cells(bx, bz):
+        out = []
+        for x in range(bx - 26, bx + 27):
+            for z in range(bz - 26, bz + 27):
+                if 8 <= m.hypot(x - bx, z - bz) <= 24 and bid(x, 74, z) == 0 and bid(x, 75, z) == 0 and bid(x, 73, z) not in NOSOLID \
+                   and any(bid(x, 75 + k, z) not in NOSOLID | {18, 161, 17, 162} for k in range(6, 16)): out.append((x, z))
+        return out
     BEDS = [(34, -45, "RED"), (-38, -45, "BLUE"), (-36, 41, "GREEN"), (36, 41, "YELLOW"), (0, 77, "CYAN"), (-2, -82, "PINK")]
     BY = 73; DIAM = [(41, 71, -1), (0, 71, 40), (-2, 71, -44), (-41, 71, -1)]; EMER = [(-16, 69, 0), (12, 70, 5), (0, 71, 10), (-1, 70, -12)]
     def L(x, y, z, yaw=0): return f"{float(x)};{float(y)};{float(z)};{float(yaw)};0.0"
@@ -184,8 +198,17 @@ def _():
             sx, sz = round(bx + dx / d * 4), round(bz + dz / d * 4)
             sy = (surface(sx, sz, BY + 8) or BY) + 1; yaw = m.degrees(m.atan2(-dx, dz))
             teams[col.title()] = {"isNewColor": True, "color": col, "maxPlayers": per, "actualName": col.title(), "bed": L(bx, BY, bz), "spawn": L(sx + .5, sy, sz + .5, yaw)}
-            for k in ("bronze", "iron"): spawners.append({"location": L(sx + .5, sy, sz + .5), "type": k, "team": col.title()})
-            stores.append({"loc": L(sx + 2.5, sy, sz + .5), "parent": "true", "type": "VILLAGER"})
+            hc = house_cells(bx, bz)
+            if hc:
+                cx_ = sum(c_[0] for c_ in hc) / len(hc); cz_ = sum(c_[1] for c_ in hc) / len(hc)
+                st = min(hc, key=lambda c_: (c_[0] - cx_) ** 2 + (c_[1] - cz_) ** 2)
+                sp = min((c_ for c_ in hc if m.hypot(c_[0] - st[0], c_[1] - st[1]) >= 3), key=lambda c_: abs(m.hypot(c_[0] - st[0], c_[1] - st[1]) - 3.2), default=st)
+                say("  house", col, "store", st, "spawner", sp, "cells", len(hc))
+                for k in ("bronze", "iron", "gold"): spawners.append({"location": L(sp[0] + .5, BY + 1, sp[1] + .5), "type": k, "team": col.title()})
+                stores.append({"loc": L(st[0] + .5, BY + 1, st[1] + .5, m.degrees(m.atan2(-(bx - st[0]), bz - st[1]))), "parent": "true", "type": "VILLAGER"})
+            else:
+                for k in ("bronze", "iron"): spawners.append({"location": L(sx + .5, sy, sz + .5), "type": k, "team": col.title()})
+                stores.append({"loc": L(sx + 2.5, sy, sz + .5), "parent": "true", "type": "VILLAGER"})
         for (x, y, z) in DIAM + EMER: spawners.append({"location": L(x + .5, y + 1, z + .5), "type": "gold"})
         return {"name": name, "pauseCountdown": 20, "gameTime": 2400, "world": wname, "pos1": L(-110, 0, -120), "pos2": L(110, 255, 120),
                 "specSpawn": L(0.5, 100, 0.5), "lobbySpawn": L(0.5, 151, 0.5), "lobbySpawnWorld": wname, "minPlayers": minp, "teams": teams, "spawners": spawners, "stores": stores}

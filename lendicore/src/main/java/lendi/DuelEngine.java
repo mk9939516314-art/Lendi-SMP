@@ -12,6 +12,9 @@ import org.bukkit.event.block.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -26,7 +29,7 @@ public class DuelEngine implements Listener, CommandExecutor {
     static class Match { Player p1, p2; Arena ar; String kit; boolean live, ending; BukkitTask task; }
     static class Req { UUID from; String kit; long exp; }
 
-    final Core core; final File snapDir; final NamespacedKey botKey;
+    final Core core; final File snapDir; final NamespacedKey botKey, starKey;
     String worldName = "duels";
     final List<Arena> arenas = new ArrayList<>();
     final Map<UUID, Match> matches = new HashMap<>();
@@ -34,9 +37,11 @@ public class DuelEngine implements Listener, CommandExecutor {
     final Map<UUID, List<UUID>> bots = new HashMap<>();
     final Map<UUID, Req> reqs = new HashMap<>();
     final Random rnd = new Random();
-    static final List<String> KITS = List.of("classic", "diamond", "archer", "axe", "netherite");
+    static final List<String> KITS = List.of("classic", "diamond", "archer", "axe", "netherite", "mace", "nethpot", "sword");
+    final Map<UUID, Integer> pops = new HashMap<>();
+    static final String BOT_NAME = "§b§lYodha §7[Practice Bot]";
 
-    DuelEngine(Core c) { core = c; snapDir = new File(c.getDataFolder(), "snaps"); snapDir.mkdirs(); botKey = new NamespacedKey(c, "dummy"); }
+    DuelEngine(Core c) { core = c; snapDir = new File(c.getDataFolder(), "snaps"); snapDir.mkdirs(); botKey = new NamespacedKey(c, "dummy"); starKey = new NamespacedKey(c, "star"); }
 
     void init() {
         load();
@@ -142,8 +147,77 @@ public class DuelEngine implements Listener, CommandExecutor {
                 inv.setArmorContents(new ItemStack[]{it("IRON_BOOTS", 1), it("IRON_LEGGINGS", 1), it("IRON_CHESTPLATE", 1), it("IRON_HELMET", 1)});
                 put(p, 0, it("DIAMOND_AXE", 1, "sharpness", 2)); put(p, 1, it("GOLDEN_APPLE", 6)); put(p, 2, it("COOKED_BEEF", 16)); inv.setItemInOffHand(it("SHIELD", 1));
             }
+            case "mace" -> {
+                nethArmor(p);
+                put(p, 0, it("NETHERITE_SWORD", 1, "sharpness", 5, "unbreaking", 3)); put(p, 1, it("MACE", 1, "density", 5, "unbreaking", 3, "mending", 1, "wind_burst", 3));
+                put(p, 2, it("WIND_CHARGE", 64)); put(p, 3, it("ENDER_PEARL", 8)); put(p, 4, it("ENCHANTED_GOLDEN_APPLE", 8)); put(p, 5, it("GOLDEN_APPLE", 16)); put(p, 6, it("COOKED_BEEF", 64)); put(p, 7, it("SHIELD", 1)); put(p, 8, it("NETHERITE_AXE", 1, "sharpness", 5)); put(p, 9, it("TOTEM_OF_UNDYING", 4));
+                inv.setItemInOffHand(it("TOTEM_OF_UNDYING", 1));
+            }
+            case "nethpot" -> {
+                nethArmor(p);
+                put(p, 0, it("NETHERITE_SWORD", 1, "sharpness", 5, "unbreaking", 3, "fire_aspect", 2)); put(p, 1, it("ENDER_PEARL", 16)); put(p, 2, it("GOLDEN_APPLE", 16));
+                for (int i = 3; i <= 5; i++) { ItemStack pt = potion("SPLASH_POTION", "strong_healing", 1); put(p, i, pt); }
+                put(p, 6, potion("POTION", "strong_swiftness", 1)); put(p, 7, potion("POTION", "strong_strength", 1)); put(p, 8, it("COOKED_BEEF", 64));
+                for (int i = 9; i < 27; i++) put(p, i, potion("SPLASH_POTION", "strong_healing", 1));
+                inv.setItemInOffHand(it("TOTEM_OF_UNDYING", 1)); put(p, 27, it("TOTEM_OF_UNDYING", 3));
+            }
+            case "sword" -> {
+                inv.setArmorContents(new ItemStack[]{it("DIAMOND_BOOTS", 1, "protection", 3), it("DIAMOND_LEGGINGS", 1, "protection", 3), it("DIAMOND_CHESTPLATE", 1, "protection", 3), it("DIAMOND_HELMET", 1, "protection", 3)});
+                put(p, 0, it("DIAMOND_SWORD", 1, "sharpness", 4, "unbreaking", 3)); put(p, 1, it("GOLDEN_APPLE", 8)); put(p, 2, it("COOKED_BEEF", 32)); inv.setItemInOffHand(it("SHIELD", 1));
+            }
             default -> netherite(p, false);
         }
+    }
+    void nethArmor(Player p) {
+        p.getInventory().setArmorContents(new ItemStack[]{
+            it("NETHERITE_BOOTS", 1, "protection", 4, "unbreaking", 3, "mending", 1, "feather_falling", 4),
+            it("NETHERITE_LEGGINGS", 1, "protection", 4, "unbreaking", 3, "mending", 1),
+            it("NETHERITE_CHESTPLATE", 1, "protection", 4, "unbreaking", 3, "mending", 1),
+            it("NETHERITE_HELMET", 1, "protection", 4, "unbreaking", 3, "mending", 1, "respiration", 3)});
+    }
+    ItemStack potion(String mat, String type, int n) {
+        ItemStack s = it(mat, n); if (s == null) return null;
+        try {
+            var pt = org.bukkit.Registry.POTION.get(NamespacedKey.minecraft(type));
+            if (pt != null && s.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta pm) { pm.setBasePotionType(pt); s.setItemMeta(pm); }
+        } catch (Throwable ignored) {}
+        return s;
+    }
+    // ---------- practice kit star
+    ItemStack star() {
+        ItemStack s = new ItemStack(Material.NETHER_STAR);
+        var m = s.getItemMeta(); m.displayName(Component.text("§e§l★ Kit Selector §7(Right Click)"));
+        m.getPersistentDataContainer().set(starKey, PersistentDataType.BYTE, (byte) 1); s.setItemMeta(m); return s;
+    }
+    boolean isStar(ItemStack s) { return s != null && s.getType() == Material.NETHER_STAR && s.hasItemMeta() && s.getItemMeta().getPersistentDataContainer().has(starKey, PersistentDataType.BYTE); }
+    void giveKitPractice(Player p, String kit) { give(p, kit); p.getInventory().setItem(8, star()); p.sendMessage("§a§lKIT §7» §b" + kit + " §7mil gayi. Badalne ke liye §e★ star§7 pe right click."); }
+    static class KitMenu implements InventoryHolder { public Inventory getInventory() { return null; } }
+    void openKits(Player p) {
+        Inventory inv = Bukkit.createInventory(new KitMenu(), 27, Component.text("§8Practice Kits"));
+        String[] mats = {"IRON_SWORD", "DIAMOND_SWORD", "BOW", "DIAMOND_AXE", "NETHERITE_CHESTPLATE", "MACE", "SPLASH_POTION", "SHIELD"};
+        for (int i = 0; i < KITS.size(); i++) {
+            ItemStack s = it(mats[i], 1); var m = s.getItemMeta(); m.displayName(Component.text("§b§l" + KITS.get(i).toUpperCase())); m.lore(List.of(Component.text("§7Click = yeh kit lo")));
+            m.getPersistentDataContainer().set(starKey, PersistentDataType.STRING, KITS.get(i)); s.setItemMeta(m); inv.setItem(10 + i, s);
+        }
+        p.openInventory(inv);
+    }
+    @EventHandler public void onStarUse(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || !(e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)) return;
+        if (!isStar(e.getItem())) return;
+        e.setCancelled(true);
+        if (practice.containsKey(e.getPlayer().getUniqueId())) openKits(e.getPlayer()); else e.getPlayer().sendMessage("§cStar sirf practice mode me chalta hai.");
+    }
+    @EventHandler public void onKitClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        if (e.getInventory().getHolder() instanceof KitMenu) {
+            e.setCancelled(true);
+            ItemStack c = e.getCurrentItem();
+            if (c == null || !c.hasItemMeta()) return;
+            String k = c.getItemMeta().getPersistentDataContainer().get(starKey, PersistentDataType.STRING);
+            if (k != null && practice.containsKey(p.getUniqueId())) { p.closeInventory(); giveKitPractice(p, k); }
+            return;
+        }
+        if (practice.containsKey(p.getUniqueId()) && (isStar(e.getCurrentItem()) || isStar(e.getCursor()))) e.setCancelled(true);
     }
     void netherite(Player p, boolean practiceExtras) {
         var inv = p.getInventory(); inv.clear();
@@ -195,6 +269,7 @@ public class DuelEngine implements Listener, CommandExecutor {
             dq.add(p.getUniqueId()); core.inQ.put(p.getUniqueId(), arg);
             p.sendMessage("§a§lQUEUE §7» Tum queue me ho (kit §b" + arg + "§7). §eWaiting for another player...");
             p.sendMessage("§7Dusra player aate hi match turant shuru hoga! §8(/lq leave = bahar)");
+            Bukkit.getScheduler().runTaskLater(core, () -> { if (p.isOnline() && arg.equals(core.inQ.get(p.getUniqueId()))) p.sendMessage("§e§lQUEUE §7» Abhi koi aur queue me nahi hai. Tab tak §c/bot §7se practice karo (Yodha bot) ya dost ko bolo §f/lq " + arg); }, 300L);
         }
     }
     void duelCmd(Player p, String[] a) {
@@ -280,9 +355,9 @@ public class DuelEngine implements Listener, CommandExecutor {
             if (arenas.isEmpty() || world() == null) { p.sendMessage("§cArenas ready nahi hain."); return; }
             List<Arena> pa = new ArrayList<>(); for (Arena x : arenas) if (x.pp != null) pa.add(x);
             Arena ar = pa.get(rnd.nextInt(pa.size()));
-            snap(p); reset(p); netherite(p, true);
+            snap(p); reset(p); give(p, "netherite"); p.getInventory().setItem(8, star());
             p.teleport(loc(ar.pp, ar.py)); practice.put(p.getUniqueId(), ar);
-            p.sendMessage("§a§lPRACTICE §7» Random arena me aa gaye (§f" + ar.name + "§7). Full netherite kit mil gayi.");
+            p.sendMessage("§a§lPRACTICE §7» Random arena me aa gaye (§f" + ar.name + "§7). Netherite kit mil gayi. §e★ Nether Star §7se kit badlo.");
             p.sendMessage("§7Bahar jaane ke liye §f/leave §7ya §f/lobby");
         }
         Arena ar = practice.get(p.getUniqueId());
@@ -295,16 +370,17 @@ public class DuelEngine implements Listener, CommandExecutor {
             Mannequin mq = bl.getWorld().spawn(bl, Mannequin.class, m -> {
                 m.getPersistentDataContainer().set(botKey, PersistentDataType.BYTE, (byte) 1);
                 m.setPersistent(false); m.setRemoveWhenFarAway(false); m.setCanPickupItems(false);
-                m.customName(Component.text("§c⚔ Practice Dummy")); m.setCustomNameVisible(true);
-                var at = m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH); if (at != null) { at.setBaseValue(200); m.setHealth(200); }
+                m.customName(Component.text(BOT_NAME)); m.setCustomNameVisible(true);
+                try { m.setImmovable(false); } catch (Throwable ignored) {}
+                var at = m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH); if (at != null) { at.setBaseValue(40); m.setHealth(40); }
                 var eq = m.getEquipment();
                 eq.setHelmet(it("NETHERITE_HELMET", 1)); eq.setChestplate(it("NETHERITE_CHESTPLATE", 1)); eq.setLeggings(it("NETHERITE_LEGGINGS", 1)); eq.setBoots(it("NETHERITE_BOOTS", 1));
-                eq.setItemInMainHand(it("NETHERITE_SWORD", 1)); eq.setItemInOffHand(it("SHIELD", 1));
+                eq.setItemInMainHand(it("NETHERITE_SWORD", 1, "sharpness", 5)); eq.setItemInOffHand(it("TOTEM_OF_UNDYING", 1));
                 for (EquipmentSlot sl : EquipmentSlot.values()) eq.setDropChance(sl, 0f);
             });
             mine.add(mq.getUniqueId());
         }
-        p.sendMessage("§a" + (cur + add) + " practice dummy khade hain. §7(/bot 3 = aur bulao, /bot clear = hatao)");
+        p.sendMessage("§a" + (cur + add) + " Yodha practice bot(s) khade hain. §7(/bot 3 = aur bulao, /bot clear = hatao)");
     }
     void clearBots(Player p) {
         List<UUID> l = bots.remove(p.getUniqueId());
@@ -314,7 +390,18 @@ public class DuelEngine implements Listener, CommandExecutor {
     // ---------- events
     @EventHandler(priority = EventPriority.HIGHEST) public void onDamage(EntityDamageEvent e) {
         Entity en = e.getEntity();
-        if (isBot(en)) { if (en instanceof LivingEntity le && e.getFinalDamage() >= le.getHealth() - 1) e.setDamage(0.001); return; }
+        if (isBot(en)) {
+            if (en instanceof LivingEntity le && e.getFinalDamage() >= le.getHealth()) {
+                e.setDamage(0.001);
+                le.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, le.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.3);
+                le.getWorld().playSound(le.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 1f);
+                if (e instanceof EntityDamageByEntityEvent be && be.getDamager() instanceof Player dp) {
+                    int n = pops.merge(dp.getUniqueId(), 1, Integer::sum);
+                    dp.sendActionBar(Component.text("§6Yodha ka totem pop! §7(" + n + ")"));
+                }
+            }
+            return;
+        }
         if (!(en instanceof Player p)) return;
         Match m = matches.get(p.getUniqueId());
         if (m != null) {

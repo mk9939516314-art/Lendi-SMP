@@ -6,6 +6,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.player.*;
+import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -19,6 +20,8 @@ public class Core extends JavaPlugin implements Listener {
     final Map<UUID, String> inQ = new HashMap<>();
     private File file;
     private YamlConfiguration data;
+    NamespacedKey heartsKey;
+    Set<String> lsWorlds = new HashSet<>();
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -30,6 +33,9 @@ public class Core extends JavaPlugin implements Listener {
         file = new File(getDataFolder(), "locations.yml");
         data = YamlConfiguration.loadConfiguration(file);
         Bukkit.getPluginManager().registerEvents(this, this);
+        heartsKey = new NamespacedKey(this, "ls_hearts");
+        lsWorlds.addAll(getConfig().getStringList("lifesteal-worlds"));
+        Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyHearts(p); }, 100L, 100L);
         engine = new DuelEngine(this); engine.init(); new ShopNpc(this).init();
         smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
@@ -86,8 +92,37 @@ public class Core extends JavaPlugin implements Listener {
             if (!p.isOnline()) return;
             Location l = lobby();
             if (l != null && (engine == null || !engine.busy(p))) p.teleportAsync(l);
+            applyHearts(p);
         }, 10L);
     }
+
+    // ---------- Lifesteal (own, guaranteed only in lifesteal worlds)
+    int hearts(Player p) { return p.getPersistentDataContainer().getOrDefault(heartsKey, org.bukkit.persistence.PersistentDataType.INTEGER, 10); }
+    boolean isLs(World w) { return w != null && lsWorlds.contains(w.getName()); }
+    void applyHearts(Player p) {
+        var at = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (at == null) return;
+        for (var m : new ArrayList<>(at.getModifiers())) at.removeModifier(m);
+        double want = isLs(p.getWorld()) ? hearts(p) * 2.0 : 20.0;
+        if (at.getBaseValue() != want) at.setBaseValue(want);
+        if (p.getHealth() > want) p.setHealth(want);
+    }
+    @EventHandler public void onWorldChange(PlayerChangedWorldEvent e) { Player p = e.getPlayer(); Bukkit.getScheduler().runTaskLater(this, () -> applyHearts(p), 2L); }
+    @EventHandler public void onLsDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+        Player v = e.getEntity();
+        if (!isLs(v.getWorld())) return;
+        int hv = Math.max(1, hearts(v) - 1);
+        v.getPersistentDataContainer().set(heartsKey, org.bukkit.persistence.PersistentDataType.INTEGER, hv);
+        v.sendMessage("§c-1 heart §7(ab " + hv + " hearts)");
+        Player k = v.getKiller();
+        if (k != null && k != v && isLs(k.getWorld())) {
+            int hk = Math.min(20, hearts(k) + 1);
+            k.getPersistentDataContainer().set(heartsKey, org.bukkit.persistence.PersistentDataType.INTEGER, hk);
+            k.sendMessage("§a+1 heart §7(ab " + hk + " hearts)");
+            applyHearts(k);
+        }
+    }
+    @EventHandler public void onLsRespawn(PlayerRespawnEvent e) { Player p = e.getPlayer(); Bukkit.getScheduler().runTaskLater(this, () -> applyHearts(p), 2L); }
 
     @EventHandler public void onQuit(PlayerQuitEvent e) {
         String qk = inQ.remove(e.getPlayer().getUniqueId()); if (qk != null) queues.getOrDefault(qk, new ArrayDeque<>()).remove(e.getPlayer().getUniqueId());
@@ -128,7 +163,7 @@ public class Core extends JavaPlugin implements Listener {
             if (!p.isOp() && !getConfig().getBoolean("smp-open", false) && !smpAllowed.contains(p.getName().toLowerCase())) { p.sendMessage("§cPrivate SMP sirf allowed players ke liye hai."); return true; }
             if (engine != null && engine.busy(p)) { p.sendMessage("§cPehle /leave karo."); return true; }
             Location l = parse(data.getString(p.getUniqueId() + ".smp"));
-            if (l == null || l.getWorld() == null) l = defaultSpawn("smp");
+            if (l == null || l.getWorld() == null || !"smp".equals(group(l.getWorld()))) l = defaultSpawn("smp");
             if (l == null) { p.sendMessage("§cSMP world abhi load nahi hai."); return true; }
             p.teleportAsync(l);
             return true;
@@ -147,7 +182,7 @@ public class Core extends JavaPlugin implements Listener {
             String g = a[1].toLowerCase();
             if (p == null || !groups.containsKey(g)) { s.sendMessage("player/group nahi mila"); return true; }
             Location l = parse(data.getString(p.getUniqueId() + "." + g));
-            if (l == null || l.getWorld() == null) l = defaultSpawn(g);
+            if (l == null || l.getWorld() == null || !g.equals(group(l.getWorld()))) l = defaultSpawn(g);
             if (l == null) { s.sendMessage("world abhi load nahi hai: " + g); return true; }
             p.teleportAsync(l);
             return true;

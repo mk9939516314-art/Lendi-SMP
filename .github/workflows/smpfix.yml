@@ -1,0 +1,28 @@
+name: smpfix
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "25"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install paramiko pyyaml nbtlib numpy
+      - name: build LendiCore
+        run: |
+          curl -s https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml -o meta.xml
+          V=$(python3 -c 'import re;v=re.findall(r"<version>([^<]+)</version>",open("meta.xml").read());c=[x for x in v if x.startswith("26.3")] or v;print(c[-1])')
+          cd lendicore && mvn -q -B -Dpaper.version=$V package && cp target/LendiCore.jar ../LendiCore.jar && ls -la ../LendiCore.jar
+      - name: pre (stop, disable floodgate/ezlifesteal, reset profiles)
+        run: python -u smpfix_pre.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}
+      - name: smp player data + bedwars arenas (server off)
+        run: python -u rebuild.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}", ONLY: "5b,6-"}
+      - name: start + verify
+        run: python -u smpfix_post.py
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}

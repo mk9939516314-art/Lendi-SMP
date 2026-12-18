@@ -7,7 +7,7 @@ groups:
   lifesteal: [lifesteal, lifesteal_nether, lifesteal_the_end]
   oneblock: [oneblock_world, oneblock_world_nether, oneblock_world_the_end]
   skyblock: [bskyblock_world, bskyblock_world_nether, bskyblock_world_the_end]
-  smp: [smp, smp_nether, smp_the_end, world, world_nether, world_the_end]
+  smp: [smp, smp_nether, smp_the_end]
 # group -> "world,x,y,z,yaw,pitch"  (empty = world spawn of the first world)
 spawns:
   smp: "smp,1.5,68.0,-57.5,0,0"
@@ -15,4 +15,5 @@ spawns:
 smp-open: true
 smp-allowed: [redshotog, spiderxswastik, void21738]
 bedwars-worlds: [bw_solo, bw_duo, bw_squad]
-visible-commands: [smp, lobby, hub, l, leave, bot, bots, practice, lq, duel, accept, deny, msg, tell, w, r, reply, tpa, tpaccept, tpdeny, tpahere, home, homes, sethome, delhome, back, ob, island, is, oneblock, bw, bedwars, help, list, spawn, trust, untrust, accesstrust, containertrust, abandonclaim, claimslist, trapped, lifesteal, mail, rules, ignore, nick]
+visible-commands: [smp, lobby, hub, l, leave, bot, bots, practice, hearts, lq, duel, accept, deny, msg, tell, w, r, reply, tpa, tpaccept, tpdeny, tpahere, home, homes, sethome, delhome, back, ob, island, is, oneblock, bw, bedwars, help, list, spawn, trust, untrust, accesstrust, containertrust, abandonclaim, claimslist, trapped, lifesteal, mail, rules, ignore, nick]
+lifesteal-worlds: [lifesteal, lifesteal_nether, lifesteal_the_end]
