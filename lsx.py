@@ -1,15 +1,17 @@
-import sf, os, mcsetup as M
+import sf, os, time, gzip, io, re, mcsetup as M
 M.KEY = os.environ["PANEL_KEY"].strip(); M.SID = "a8cf0a4a"
-try: print("STATE", M.state())
-except Exception as e: print("STATE err", e)
 c = sf.connect()
 def rd(p):
     try: return c.open(p).read().decode("utf8","replace")
     except Exception as e: return f"<ERR {e}>"
-for d in ("/", "/world/datapacks", "/plugins/FancyNpcs", "/world/dimensions/minecraft"):
-    try: print(d, sorted(e.filename for e in c.listdir_attr(d)))
-    except Exception as e: print(d, "ERR", e)
-print("---npcs.yml", rd("/plugins/FancyNpcs/npcs.yml")[:1500])
-g = rd("/plugins/Geyser-Spigot/config.yml"); i = g.find("bedrock:"); print("---geyser", g[i:i+900])
-L = rd("/logs/latest.log").splitlines(); print("---log tail"); print("\n".join(l[:200] for l in L[-40:]))
-print("---errors"); print("\n".join(l[:200] for l in L if "ERROR" in l or "Exception" in l)[:3000])
+def cmd(x, w=5): M.api(M.s("/command"), "POST", {"command": x}); time.sleep(w)
+n0 = len(rd("/logs/latest.log"))
+for x in ("npc list", "npc help", "mv list", "datapack list", "geyser help"): cmd(x, 4)
+L = rd("/logs/latest.log")[n0:]; print("---CMD OUTPUT"); print(L[:3500])
+print("---archived logs", sorted(e.filename for e in c.listdir_attr("/logs")))
+for e in c.listdir_attr("/logs"):
+    if e.filename.endswith(".gz"):
+        t = gzip.decompress(c.open("/logs/" + e.filename, "rb").read()).decode("utf8", "replace")
+        print("==", e.filename, len(t)); 
+        for l in t.splitlines():
+            if re.search(r"FancyNpcs|npc|Npc|NPC|datapack|function|LendiCore", l) and "Via" not in l: print(l[:230])
