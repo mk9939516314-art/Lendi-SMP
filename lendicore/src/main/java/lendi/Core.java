@@ -80,6 +80,15 @@ public class Core extends JavaPlugin implements Listener {
         if (gf != null && !gf.equals(gt)) remember(e.getPlayer(), from);
     }
 
+    @EventHandler public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!p.isOnline()) return;
+            Location l = lobby();
+            if (l != null && (engine == null || !engine.busy(p))) p.teleportAsync(l);
+        }, 10L);
+    }
+
     @EventHandler public void onQuit(PlayerQuitEvent e) {
         String qk = inQ.remove(e.getPlayer().getUniqueId()); if (qk != null) queues.getOrDefault(qk, new ArrayDeque<>()).remove(e.getPlayer().getUniqueId());
         remember(e.getPlayer(), e.getPlayer().getLocation());
@@ -116,7 +125,7 @@ public class Core extends JavaPlugin implements Listener {
         }
         if (c.getName().equals("smp")) {
             if (!(s instanceof Player p)) return true;
-            if (!p.isOp() && !smpAllowed.contains(p.getName().toLowerCase())) { p.sendMessage("§cPrivate SMP sirf allowed players ke liye hai."); return true; }
+            if (!p.isOp() && !getConfig().getBoolean("smp-open", false) && !smpAllowed.contains(p.getName().toLowerCase())) { p.sendMessage("§cPrivate SMP sirf allowed players ke liye hai."); return true; }
             if (engine != null && engine.busy(p)) { p.sendMessage("§cPehle /leave karo."); return true; }
             Location l = parse(data.getString(p.getUniqueId() + ".smp"));
             if (l == null || l.getWorld() == null) l = defaultSpawn("smp");

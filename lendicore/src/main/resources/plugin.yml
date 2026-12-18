@@ -24,7 +24,7 @@ commands:
     description: Duels queue
     usage: /lq <kit|leave>
     aliases: [lendiqueue]
-    smp:
+  smp:
     description: Private SMP
   duel:
     description: Challenge a player
