@@ -40,9 +40,11 @@ function tcp(host: string, port: number, ms = 5000): Promise<boolean> {
 function pem(): string {
   const raw = (process.env.SFTP_KEY || "").replace(/\\n/g, "\n");
   const m = raw.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
-  if (!m) throw new Error("SFTP_KEY is missing or malformed");
-  const body = m[2].replace(/\s+/g, "");
-  return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,70}/g)!.join("\n")}\n-----END ${m[1]}-----\n`;
+  let kind: string, body: string;
+  if (m) { kind = m[1]; body = m[2].replace(/\s+/g, ""); }
+  else if (raw.trim().startsWith("b3BlbnNzaC1rZXk")) { kind = "OPENSSH PRIVATE KEY"; body = raw.replace(/\s+/g, ""); }
+  else throw new Error("SFTP_KEY is missing or malformed");
+  return `-----BEGIN ${kind}-----\n${body.match(/.{1,70}/g)!.join("\n")}\n-----END ${kind}-----\n`;
 }
 
 export async function withSftp<T>(fn: (s: any) => Promise<T>): Promise<T> {
