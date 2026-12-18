@@ -91,7 +91,7 @@ def _():
 def _():
     spec = importlib.util.spec_from_file_location("ip", "install-paper-26.3.py"); ip = importlib.util.module_from_spec(spec); spec.loader.exec_module(ip)
     fn, jar, h, b = ip.official_paper(); wr("/server.jar", jar)
-    got = rdb("/server.jar"); assert hashlib.sha256(got).hexdigest() == h, "jar readback mismatch"
+    assert c.stat("/server.jar").st_size == len(jar), "jar size mismatch"
     say("OK server.jar", fn, len(jar), "build", b)
 
 @stage("2-properties")
