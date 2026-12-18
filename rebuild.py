@@ -353,6 +353,24 @@ def _():
     for w in ("lobby", "survival", "lifesteal", "bw_solo", "bw_duo", "bw_squad", "smp", "smp_nether", "smp_the_end"):
         say(("OK    world registered: " if re.search(rf"(?m)^\s*(minecraft:)?{w}:", wy) or w in wy else "MISSING world: ") + w)
 
+# ---------------------------------------------------------------- 7b lobby fix (import needs --skip-folder-check)
+@stage("7b-lobby-fix")
+def _():
+    if M.state() == "offline": start()
+    mark = len(log())
+    cmd("mv import lobby normal --generator VoidGen --no-adjust-spawn --skip-folder-check", 25)
+    cmd("mv setspawn lobby:0.5,101,0.5,180,0 --unsafe", 4)
+    for s_ in ["set pvp false", "set difficulty peaceful", "set gamemode adventure", "set respawn-world lobby"]: cmd("mv modify lobby " + s_, 3)
+    for w in ("bw_solo", "bw_duo", "bw_squad"): cmd(f"mv modify {w} set respawn-world lobby", 3)
+    for x in ["execute in minecraft:lobby run time set day", "execute in minecraft:lobby run weather clear", "execute in minecraft:lobby run gamerule advance_time false",
+              "execute in minecraft:lobby run gamerule spawn_mobs false"] + [f"execute in minecraft:lobby run kill @e[type=minecraft:{t}]" for t in ("cow", "pig", "sheep", "chicken")]: cmd(x, 3)
+    cmd("mv list", 4); L = log()[mark:]; say("\n".join(l[:200] for l in L.splitlines() if re.search(r"lobby|Error|ERROR", l))[:2500])
+    assert re.search(r"lobby - NORMAL", L), "lobby world not loaded"
+
+@stage("7c-datapack-dirs")
+def _():
+    mk("/world/datapacks/lendi/data/lendi/function"); say("OK function dir")
+
 # ---------------------------------------------------------------- 8 NPCs
 @stage("8-npcs")
 def _():
@@ -363,7 +381,7 @@ def _():
     for i, (n_, title, skin, act) in enumerate(NP):
         x = -12.0 + 4.0 * i + .5
         cmd(f"npc create {n_} --location {x} 99 -8.5 --world lobby", 3); cmd(f"npc displayname {n_} {title}", 2); cmd(f"npc turn_to_player {n_} true", 2)
-    cmd("npc save", 4); stop()
+    cmd("npc save", 4); cmd("npc list", 4); stop()
     fp = "/plugins/FancyNpcs/npcs.yml"; raw = rd(fp); wr(fp + ".before-rebuild", raw or ""); data = yaml.safe_load(raw)
     npcs = data["npcs"]; meta = {n_: (skin, act) for n_, t, skin, act in NP}; found = set()
     for k, v in npcs.items():

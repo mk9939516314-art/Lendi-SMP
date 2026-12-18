@@ -5,7 +5,12 @@ def rd(p):
     try:
         with c.open(p) as f: return f.read().decode("utf8", "replace")
     except Exception: return ""
-def cmd(x, w=3): print("  >", x, flush=True); M.api(M.s("/command"), "POST", {"command": x}); time.sleep(w)
+def cmd(x, w=3):
+    print("  >", x, flush=True)
+    for i in range(8):
+        try: M.api(M.s("/command"), "POST", {"command": x}); break
+        except Exception as e: print("   retry", e); time.sleep(15)
+    time.sleep(w)
 t = time.time()
 while time.time() - t < 600:
     if M.state() == "running" and "Done (" in rd("/logs/latest.log"): break

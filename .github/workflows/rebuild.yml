@@ -1,5 +1,8 @@
 name: rebuild
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      only: {description: 'stage prefixes, comma separated; empty=all', default: ''}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -21,7 +24,7 @@ jobs:
         id: base
         continue-on-error: true
         run: python -u rebuild.py
-        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}"}
+        env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}", ONLY: "${{ inputs.only }}"}
       - name: final30 (duels, shop, lifesteal)
         id: f30
         continue-on-error: true
