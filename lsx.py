@@ -1,11 +1,6 @@
 import os, re, mcsetup as M, sf
 M.KEY = os.environ["PANEL_KEY"].strip(); M.SID = "a8cf0a4a"
 c = sf.connect()
-def rd(p):
-    try: return c.open(p).read().decode("utf8","replace")
-    except Exception as e: return None
-t = rd("/plugins/BentoBox/addons/AOneBlock/phases/0_plains.yml") or ""
-print("PH0:", "\n".join(l for l in t.splitlines() if not l.strip().startswith("#") and l.strip())[:1500])
-b = rd("/plugins/BentoBox/addons/AOneBlock/blueprints/default.json") or ""
-print("BP:", b)
-print("ob in cfg:", [l for l in (rd("/plugins/BentoBox/addons/AOneBlock/config.yml") or "").splitlines() if re.search(r"(?i)cobble|first|start-|island-height|safety|generator", l)][:20])
+t = c.open("/logs/latest.log").read().decode("utf8","replace").splitlines()
+print("LINES", len(t))
+print("\n".join(l[:200] for l in t if re.search(r"ERROR|Exception|joined|left the game|lost connection|LendiCore|BedWars.*(arena|Arena)|Yodha", l) and "Essentials] You are" not in l)[-3500:])
