@@ -25,7 +25,14 @@ def unpack(arr, bits, n):
             if len(out) >= n: return out
             out.append((v >> (i * bits)) & mask)
     return out
-def pname(b): return str(b["Name"]) if hasattr(b, "keys") else str(b)
+_shown = [0]
+def pname(b):
+    if hasattr(b, "keys"):
+        if _shown[0] < 3: print("PALCOMP", repr(b)[:200]); _shown[0] += 1
+        for k in ("Name", "name", "id"):
+            if k in b: return str(b[k])
+        return "?" + ",".join(b.keys())
+    return str(b)
 GRID = {}
 for (cx, cz), ch in CH.items():
     for s in ch["sections"]:
