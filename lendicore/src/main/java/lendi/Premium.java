@@ -32,7 +32,17 @@ public class Premium implements Listener {
         "✦ <gradient:#6bffea:#6b9bff>Java + Bedrock Cross-Play</gradient>"
     };
 
+    private final List<org.bukkit.util.CachedServerIcon> icons = new ArrayList<>();
     Premium(Core core) { this.core = core; }
+    private void loadIcons() {
+        java.io.File d = new java.io.File(core.getDataFolder(), "icons");
+        for (int i = 0; i < 64; i++) {
+            java.io.File f = new java.io.File(d, "f" + i + ".png");
+            if (!f.exists()) break;
+            try { icons.add(Bukkit.loadServerIcon(javax.imageio.ImageIO.read(f))); } catch (Throwable t) { core.getLogger().warning("icon " + i + ": " + t); }
+        }
+        core.getLogger().info("server icon frames: " + icons.size());
+    }
 
     static String sc(String s) {
         String a = "abcdefghijklmnopqrstuvwxyz", b = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
@@ -47,6 +57,7 @@ public class Premium implements Listener {
 
     void init() {
         Bukkit.getPluginManager().registerEvents(this, core);
+        loadIcons();
         // make sure the lobby world has a normal border
         Bukkit.getScheduler().runTaskLater(core, () -> {
             World w = Bukkit.getWorld(core.getConfig().getString("lobby-world", "lobby"));
@@ -63,6 +74,7 @@ public class Premium implements Listener {
         Component l1 = grad("<bold>✦  " + sc("Lendi SMP") + "  ✦</bold>", phase).append(MM.deserialize("  <dark_gray>|</dark_gray> <gray>" + sc("premium network") + "</gray>"));
         Component l2 = MM.deserialize(FEATURES[f] + "  <dark_gray>·</dark_gray> <gray>" + sc("join now") + "</gray>");
         e.motd(l1.appendNewline().append(l2));
+        if (!icons.isEmpty()) { try { e.setServerIcon(icons.get((int) ((t / 700) % icons.size()))); } catch (Throwable ignored) {} }
     }
 
     // ---------- join
