@@ -1,5 +1,5 @@
 lobby-world: lobby
-lobby-spawn: "0.5,100.0,0.5,180,0"
+lobby-spawn: "0.5,64.0,33.5,0,0"
 void-y: 40
 groups:
   hub: [lobby, bedwars, bw_solo, bw_duo, bw_squad, pvp, duels, duel_colosseum, duel_octagon, duel_citadel, duel_ffa]

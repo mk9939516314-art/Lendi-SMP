@@ -1,9 +1,8 @@
-"""Auto deploy: runs on schedule. Exits quietly if SFTP unavailable; deploys once per commit when it works."""
-import os, sys, glob, re, subprocess
+"""Auto deploy (scheduled): exits quietly if SFTP unavailable; deploys once per commit when it works."""
+import os, sys, glob, re, subprocess, time, io, math, zipfile
 import sf
 sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
-try:
-    c = sf.connect()
+try: c = sf.connect()
 except BaseException as e:
     print("SFTP_UNAVAILABLE - will retry on next schedule"); sys.exit(0)
 def rd(p):
@@ -14,8 +13,29 @@ def wr(p, d):
 def mk(p):
     try: c.mkdir(p)
     except Exception: pass
-mark = "/plugins/LendiCore/.deployed-" + sha
-if rd(mark) is not None and not os.environ.get("FORCE"): print("already deployed", sha); sys.exit(0)
+mark = "/plugins/LendiCore/.deployed-" + sha; lobbymark = "/plugins/LendiCore/.lobby-fantasy"
+force = bool(os.environ.get("FORCE"))
+if rd(mark) is not None and rd(lobbymark) is not None and not force: print("already deployed", sha); sys.exit(0)
+
+# ---- panel (power) -----------------------------------------------------------
+import mcsetup as M
+M.KEY = os.environ.get("PANEL_KEY", "").strip(); M.SID = "a8cf0a4a"
+panel_ok = False; st = "?"
+try: st = M.state(); panel_ok = True; print("PANEL_OK state", st)
+except BaseException as e: print("PANEL_UNAVAILABLE", repr(e)[:100])
+want_lobby = rd(lobbymark) is None or force
+stopped = False
+if want_lobby and panel_ok and st != "offline":
+    print("STOPPING server for lobby swap"); M.power("stop")
+    for _ in range(40):
+        time.sleep(5)
+        try:
+            if M.state() == "offline": stopped = True; break
+        except BaseException: pass
+elif st == "offline": stopped = True
+print("SERVER_STOPPED" if stopped else "SERVER_NOT_STOPPED (lobby swap skipped)")
+
+# ---- always: branding, pack, plugin --------------------------------------------
 mk("/plugins/LendiCore"); mk("/plugins/LendiCore/icons")
 wr("/server-icon.png", open("brand/server-icon.png", "rb").read()); print("OK server-icon.png")
 for f in sorted(glob.glob("brand/frames/*.png")): wr("/plugins/LendiCore/icons/" + os.path.basename(f), open(f, "rb").read())
@@ -25,15 +45,67 @@ try: c.remove("/plugins/LendiCore/config.yml")
 except Exception: pass
 wr("/plugins/LendiCore.jar", open("LendiCore.jar", "rb").read()); print("OK LendiCore.jar")
 t = (rd("/server.properties") or b"").decode()
-if t:
-    t = re.sub(r"(?m)^motd=.*$", r"motd=\\u2726  \\u029f\\u1d07\\u0274\\u1d05\\u026a \\ua731\\u1d0d\\u1d18  \\u2726", t); wr("/server.properties", t); print("OK motd")
+if t: wr("/server.properties", re.sub(r"(?m)^motd=.*$", lambda m: r"motd=\u2726  \u029f\u1d07\u0274\u1d05\u026a \ua731\u1d0d\u1d18  \u2726", t)); print("OK motd")
 g = "/plugins/Geyser-Spigot/config.yml"; t = (rd(g) or b"").decode()
 if t:
-    for k, v in (("passthrough-motd", "true"), ("passthrough-player-counts", "true")):
-        t = re.sub(r"(?m)^(\s*)%s:.*$" % k, r"\g<1>%s: %s" % (k, v), t)
+    for k in ("passthrough-motd", "passthrough-player-counts"): t = re.sub(r"(?m)^(\s*)%s:.*$" % k, r"\g<1>%s: true" % k, t)
     wr(g, t); print("OK geyser motd passthrough")
-wr(mark, sha); print("DEPLOYED", sha, "- restart server from panel to apply")
-try:
-    import mcsetup as M
-    M.KEY = os.environ.get("PANEL_KEY", "").strip(); M.SID = "a8cf0a4a"; M.power("restart"); print("RESTART_REQUESTED")
-except Exception as e: print("restart via panel not possible:", repr(e)[:120])
+
+# ---- lobby swap (only while stopped) -------------------------------------------
+if stopped and want_lobby:
+    base = "/world/dimensions/minecraft/lobby/"
+    for sub in ("region", "entities", "poi"):
+        try:
+            for f in c.listdir(base + sub):
+                try: c.remove(base + sub + "/" + f)
+                except Exception: pass
+        except Exception: pass
+    mk(base + "region")
+    z = zipfile.ZipFile("lobbymap/lobby-regions.zip"); n = 0
+    for nm in z.namelist():
+        if nm.endswith(".mca"): wr(base + "region/" + nm.rsplit("/", 1)[1], z.read(nm)); n += 1
+    print("OK lobby regions uploaded:", n)
+    # NPCs: place on pedestals, hypixel-like size, 'CLICK' under the name
+    import yaml
+    PED = [(0.5, 22.5), (10.5, 28.5), (10.5, 39.5), (0.5, 44.5), (-9.5, 39.5), (-9.5, 28.5)]
+    SLOT = {"bedwars": 0, "bw": 0, "duels": 1, "pvp": 1, "lifesteal": 2, "smp": 3, "survival": 3, "skyblock": 4, "island": 4, "oneblock": 5, "ob": 5}
+    raw = rd("/plugins/FancyNpcs/npcs.yml")
+    if raw:
+        y = yaml.safe_load(raw.decode()); npcs = y.get("npcs", y); seen = []
+        for uid, d in list(npcs.items()):
+            if not isinstance(d, dict): continue
+            nm = str(d.get("name", "")).lower(); loc = d.get("location") or {}
+            if loc.get("world") != "lobby": continue
+            slot = SLOT.get(nm); seen.append((nm, slot))
+            if slot is None: continue
+            px, pz = PED[slot]; dx, dz = 0.5 - px, 33.5 - pz
+            loc.update({"x": px, "y": 64.0, "z": pz, "yaw": float(round(math.degrees(math.atan2(-dx, dz)), 1)), "pitch": 0.0}); d["location"] = loc
+            d["scale"] = 1.0
+            dn = str(d.get("displayName", ""))
+            if "<newline>" not in dn: d["displayName"] = dn + "<newline><yellow><bold>CLICK"
+        wr("/plugins/FancyNpcs/npcs.yml", yaml.safe_dump(y, sort_keys=False, allow_unicode=True)); print("OK npcs.yml repositioned:", seen)
+    # PrismSpawn + Multiverse spawn point
+    p = "/plugins/PrismSpawn/config.yml"; t = (rd(p) or b"").decode()
+    if t:
+        t = re.sub(r"(?m)^(\s+)x:.*$", r"\g<1>x: 0.5", t, 1); t = re.sub(r"(?m)^(\s+)y:.*$", r"\g<1>y: 64.0", t, 1); t = re.sub(r"(?m)^(\s+)z:.*$", r"\g<1>z: 33.5", t, 1)
+        wr(p, t); print("OK PrismSpawn spawn")
+    wr(lobbymark, sha); print("OK lobby swap done")
+wr(mark, sha); print("DEPLOYED", sha)
+
+# ---- start + verify --------------------------------------------------------------
+if panel_ok:
+    try:
+        cur = M.state()
+        if cur == "offline": M.power("start")
+        elif not stopped: M.power("restart")
+        print("START/RESTART requested")
+        for _ in range(60):
+            time.sleep(5)
+            if M.state() == "running": break
+        time.sleep(100)
+        log = (rd("/logs/latest.log") or b"").decode("utf8", "replace").splitlines()
+        keep = [l for l in log if re.search(r"LendiCore|LobbySetup|Premium|PvpFx|ERROR|Exception|Done \(", l)]
+        print("LOG_TAIL\n" + "\n".join(l[:220] for l in keep[-40:]))
+    except BaseException as e: print("start/verify failed:", repr(e)[:150])
+else:
+    print("Panel not reachable: server must be Restarted manually; lobby swap needs the server STOPPED first (then re-run autodeploy with force)")

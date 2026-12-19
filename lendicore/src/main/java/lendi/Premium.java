@@ -58,11 +58,6 @@ public class Premium implements Listener {
     void init() {
         Bukkit.getPluginManager().registerEvents(this, core);
         loadIcons();
-        // make sure the lobby world has a normal border
-        Bukkit.getScheduler().runTaskLater(core, () -> {
-            World w = Bukkit.getWorld(core.getConfig().getString("lobby-world", "lobby"));
-            if (w != null && w.getWorldBorder().getSize() < 1e6) { var wb = w.getWorldBorder(); wb.setCenter(0, 0); wb.setSize(59999968); wb.setWarningDistance(0); }
-        }, 60L);
         Bukkit.getScheduler().runTaskTimer(core, this::run, 40L, 4L);
     }
 
