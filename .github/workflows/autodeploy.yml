@@ -1,0 +1,43 @@
+name: autodeploy
+on:
+  workflow_dispatch:
+    inputs:
+      force: {description: "force redeploy", default: ""}
+  schedule:
+    - cron: "*/10 * * * *"
+concurrency: autodeploy
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install paramiko pyyaml
+      - name: quick SFTP check
+        id: chk
+        run: |
+          python - <<'PY' > chk.txt 2>&1 || true
+          import sf
+          try:
+              sf.connect(); print("OK")
+          except BaseException as e: print("FAIL")
+          PY
+          if grep -q "^OK" chk.txt; then echo "up=1" >> $GITHUB_OUTPUT; else echo "up=0" >> $GITHUB_OUTPUT; echo "SFTP not available - skipping"; fi
+      - uses: actions/setup-java@v4
+        if: steps.chk.outputs.up == '1'
+        with: {distribution: temurin, java-version: "25"}
+      - name: build LendiCore
+        if: steps.chk.outputs.up == '1'
+        run: |
+          curl -s https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml -o meta.xml
+          V=$(python3 -c 'import re;v=re.findall(r"<version>([^<]+)</version>",open("meta.xml").read());c=[x for x in v if x.startswith("26.3")] or v;print(c[-1])')
+          cd lendicore && mvn -q -B -Dpaper.version=$V package && cp target/LendiCore.jar ../LendiCore.jar
+      - name: deploy
+        if: steps.chk.outputs.up == '1'
+        run: python -u autodeploy.py
+        env:
+          SFTP_KEY: ${{ secrets.SFTP_KEY }}
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
+          FORCE: ${{ inputs.force }}

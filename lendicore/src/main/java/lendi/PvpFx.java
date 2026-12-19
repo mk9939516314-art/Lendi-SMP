@@ -67,4 +67,30 @@ public class PvpFx implements Listener {
             combo.remove(a.getUniqueId());
         }
     }
+
+    // ---- fire: no burning animation / screen flames, only small flat damage
+    private final Set<UUID> burning = new HashSet<>();
+    private void tickDmg(Player p, double d) {
+        if (!p.isOnline() || p.isDead()) return;
+        if (p.getHealth() - d <= 0.5) p.damage(d); else p.setHealth(p.getHealth() - d);
+    }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onCombust(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !worlds.contains(p.getWorld().getName())) return;
+        e.setCancelled(true); p.setFireTicks(0);
+        if (!burning.add(p.getUniqueId())) return;
+        new org.bukkit.scheduler.BukkitRunnable() { int n = 0;
+            public void run() { if (!p.isOnline() || ++n > 3) { burning.remove(p.getUniqueId()); cancel(); return; } tickDmg(p, 1.0); }
+        }.runTaskTimer(core, 20L, 20L);
+    }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFireDmg(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !worlds.contains(p.getWorld().getName())) return;
+        var c = e.getCause();
+        if (c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FIRE_TICK || c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FIRE) {
+            e.setCancelled(true); p.setFireTicks(0);
+        } else if (c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA) {
+            e.setDamage(Math.min(e.getDamage(), 2.0)); Bukkit.getScheduler().runTaskLater(core, () -> p.setFireTicks(0), 1L);
+        }
+    }
 }
