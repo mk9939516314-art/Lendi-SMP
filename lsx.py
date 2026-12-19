@@ -20,7 +20,7 @@ def block(x, y, z):
     nb = nb.get("") or nb
     for s in nb["sections"]:
         if int(s["Y"]) == (y >> 4):
-            bs = s["block_states"]; pal = [str(e["Name"]) for e in bs["palette"]]
+            bs = s["block_states"]; print("PALDBG", list(bs.keys()), repr(bs["palette"][0])[:200]) if not globals().get("_d") else None; globals()["_d"]=1; pal = [str(e["Name"]) if hasattr(e,"keys") and "Name" in e else str(e) for e in bs["palette"]]
             if len(pal) == 1 or "data" not in bs: return pal[0]
             bits = max(4, (len(pal) - 1).bit_length()); per = 64 // bits
             i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15)
