@@ -15,7 +15,11 @@ def mk(p):
     except Exception: pass
 mark = "/plugins/LendiCore/.deployed-" + sha; lobbymark = "/plugins/LendiCore/.lobby-fantasy"
 force = bool(os.environ.get("FORCE"))
-if rd(mark) is not None and rd(lobbymark) is not None and not force: print("already deployed", sha); sys.exit(0)
+def offline_by_log():
+    t = (rd("/logs/latest.log") or b"").decode("utf8", "replace").splitlines()[-80:]
+    return any("Stopping server" in l or "Closing Server" in l for l in t)
+off_log = offline_by_log()
+if rd(mark) is not None and not force and (rd(lobbymark) is not None or not off_log): print("already deployed", sha, "(lobby swap waits for server STOP)"); sys.exit(0)
 
 # ---- panel (power) -----------------------------------------------------------
 import mcsetup as M
@@ -33,6 +37,7 @@ if want_lobby and panel_ok and st != "offline":
             if M.state() == "offline": stopped = True; break
         except BaseException: pass
 elif st == "offline": stopped = True
+if not panel_ok and off_log: stopped = True; print("Server looks stopped (log says Stopping server)")
 print("SERVER_STOPPED" if stopped else "SERVER_NOT_STOPPED (lobby swap skipped)")
 
 # ---- always: branding, pack, plugin --------------------------------------------

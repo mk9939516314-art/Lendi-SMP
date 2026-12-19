@@ -20,7 +20,7 @@ public class LobbySetup implements Listener {
         Bukkit.getScheduler().runTaskLater(core, this::apply, 60L);
         Bukkit.getScheduler().runTaskLater(core, this::apply, 400L);
         Bukkit.getScheduler().runTaskTimer(core, () -> {
-            World w = world(); if (w == null) return;
+            World w = world(); if (w == null || !core.isFantasy(w)) return;
             for (Player p : w.getPlayers()) if (p.getLocation().getY() < 35 && p.getGameMode() != GameMode.CREATIVE && p.getGameMode() != GameMode.SPECTATOR) {
                 Location l = core.lobby(); if (l != null) { p.setFallDistance(0); p.teleportAsync(l); }
             }
@@ -32,7 +32,7 @@ public class LobbySetup implements Listener {
     }
 
     void apply() {
-        World w = world(); if (w == null) return;
+        World w = world(); if (w == null || !core.isFantasy(w)) return;
         try {
             Location sp = core.lobby();
             if (sp != null) w.setSpawnLocation(sp.getBlockX(), sp.getBlockY(), sp.getBlockZ());

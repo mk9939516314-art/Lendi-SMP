@@ -64,11 +64,17 @@ public class Core extends JavaPlugin implements Listener {
                 a.length > 4 ? Float.parseFloat(a[4]) : 0f, a.length > 5 ? Float.parseFloat(a[5]) : 0f);
     }
 
+    private boolean fantasy = false;
+    boolean isFantasy(World w) {
+        if (fantasy) return true;
+        try { fantasy = w.getBlockAt(0, 63, 33).getType() == Material.ORANGE_STAINED_GLASS; } catch (Throwable t) { }
+        return fantasy;
+    }
     Location lobby() {
         World w = Bukkit.getWorld(getConfig().getString("lobby-world", "lobby"));
         if (w == null) return null;
-        Location l = parse(w.getName() + "," + getConfig().getString("lobby-spawn", "0.5,100,0.5,0,0"));
-        return l;
+        String sp = isFantasy(w) ? getConfig().getString("lobby-spawn", "0.5,64.0,33.5,0,0") : "0.5,101.0,0.5,180,0";
+        return parse(w.getName() + "," + sp);
     }
 
     private Location defaultSpawn(String g) {
