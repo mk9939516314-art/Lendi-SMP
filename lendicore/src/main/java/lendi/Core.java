@@ -36,7 +36,7 @@ public class Core extends JavaPlugin implements Listener {
         heartsKey = new NamespacedKey(this, "ls_hearts");
         lsWorlds.addAll(getConfig().getStringList("lifesteal-worlds"));
         Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyHearts(p); }, 100L, 100L);
-        engine = new DuelEngine(this); engine.init(); new DuelsGui(this, engine).init(); maps = new MapManager(this); Bukkit.getScheduler().runTaskLater(this, this::setupMaps, 40L); Bukkit.getScheduler().runTaskLater(this, this::buildBwLobbies, 60L); new ShopNpc(this).init();
+        engine = new DuelEngine(this); engine.init(); new DuelsGui(this, engine).init(); new Premium(this).init(); maps = new MapManager(this); Bukkit.getScheduler().runTaskLater(this, this::setupMaps, 40L); Bukkit.getScheduler().runTaskLater(this, this::buildBwLobbies, 60L); new ShopNpc(this).init();
         smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
     }
