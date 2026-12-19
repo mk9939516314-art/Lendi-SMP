@@ -85,7 +85,6 @@ public class Premium implements Listener {
             p.showTitle(Title.title(grad("<bold>" + sc("Lendi SMP") + "</bold>", 0.4), MM.deserialize("<gray>" + sc("welcome") + " <white>" + p.getName() + "</white></gray>"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2200), Duration.ofMillis(600))));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
-            bar.addViewer(p);
         }, 30L);
         fixBorder(p, 20L); fixBorder(p, 80L);
     }
@@ -116,17 +115,13 @@ public class Premium implements Listener {
         double phase = (tick * 0.06) % 2;
         int sec = tick * 4 / 20;
         int fi = (sec / 5) % FEATURES.length;
-        bar.name(MM.deserialize(FEATURES[fi]));
-        bar.progress(Math.max(0f, Math.min(1f, 1f - ((tick * 4 % 100) / 100f))));
-        BossBar.Color[] cols = {BossBar.Color.RED, BossBar.Color.BLUE, BossBar.Color.PINK, BossBar.Color.GREEN, BossBar.Color.YELLOW, BossBar.Color.PURPLE};
-        bar.color(cols[fi % cols.length]);
         Component head = grad("\n<bold>✦  " + sc("Lendi SMP") + "  ✦</bold>\n", phase).append(MM.deserialize("<gray>" + sc("java + bedrock") + "</gray>\n"));
         int online = Bukkit.getOnlinePlayers().size();
         Component foot = MM.deserialize("\n<gray>" + sc("online") + " <white>" + online + "</white>  <dark_gray>|</dark_gray>  <gray>" + sc("ip") + " <yellow>" + IP + "</yellow></gray>\n");
         String lobbyWorld = core.getConfig().getString("lobby-world", "lobby");
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendPlayerListHeaderAndFooter(head, foot.append(MM.deserialize("<gray>" + sc("ping") + " <green>" + p.getPing() + "ms</green></gray>\n")));
-            boolean inLobby = p.getWorld().getName().equals(lobbyWorld);
+            boolean inLobby = false; // sidebar disabled (clean look)
             Scoreboard sb = boards.get(p.getUniqueId());
             if (inLobby) {
                 if (sb == null || p.getScoreboard() != sb) { sb = newBoard(); boards.put(p.getUniqueId(), sb); p.setScoreboard(sb); }

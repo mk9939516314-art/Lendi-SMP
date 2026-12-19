@@ -1,3 +1,4 @@
+import collections
 import io, zlib, struct, re, sf, nbtlib, collections
 c = sf.connect()
 t = c.open("/plugins/FancyNpcs/npcs.yml").read().decode()
@@ -29,9 +30,8 @@ _shown = [0]
 def pname(b):
     if hasattr(b, "keys"):
         if _shown[0] < 3: print("PALCOMP", repr(b)[:200]); _shown[0] += 1
-        for k in ("Name", "name", "id"):
-            if k in b: return str(b[k])
-        return "?" + ",".join(b.keys())
+        v = b["Name"] if "Name" in b else (b[""] if "" in b else list(b.values())[0])
+        return str(v)
     return str(b)
 GRID = {}
 for (cx, cz), ch in CH.items():
@@ -43,8 +43,10 @@ for (cx, cz), ch in CH.items():
         for idx, v in enumerate(data):
             x = (cx << 4) + (idx & 15); z = (cz << 4) + ((idx >> 4) & 15); y = (sy << 4) + (idx >> 8)
             GRID[(x, y, z)] = pal[v].replace("minecraft:", "")
-for y in (97, 98, 99, 100, 101):
-    print("Y", y)
-    for z in range(-14, 0):
-        print("%4d " % z + " ".join(GRID.get((x, y, z), "?")[:7].ljust(7) if GRID.get((x, y, z)) != "air" else "  .    " for x in range(-14, 17)))
-print("XHDR", list(range(-14, 17)))
+COMMON = {"air","brick_block","bricks","grass_block","dirt","stone","stone_bricks","cobblestone","water","stone_brick_stairs","oak_leaves","spruce_leaves","birch_leaves","grass","short_grass","tall_grass","poppy","dandelion"}
+by = collections.defaultdict(list)
+for (x, y, z), n in GRID.items():
+    if 97 <= y <= 103 and -22 <= x <= 22 and -22 <= z <= 6 and n not in COMMON: by[n].append((x, y, z))
+for n, l in sorted(by.items(), key=lambda kv: len(kv[1])):
+    print("BLK", n, len(l), sorted(l, key=lambda p: (p[1], p[0], p[2]))[:14])
+print("FLOOR", collections.Counter(GRID.get((x, 98, z)) for x in range(-14, 16) for z in range(-14, 0)).most_common(6))
