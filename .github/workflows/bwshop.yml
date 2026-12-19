@@ -13,6 +13,6 @@ jobs:
       - name: Hypixel resources + shop
         run: python -u bwshop.py
         env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}"}
-      - name: arenas (spawners in houses: iron/gold, diamond+emerald generators)
+      - name: arenas with house spawners and generators
         run: python -u rebuild.py
         env: {SFTP_KEY: "${{ secrets.SFTP_KEY }}", PANEL_KEY: "${{ secrets.PANEL_KEY }}", ONLY: "5b", SKIP_REGIONS: "1"}
