@@ -17,7 +17,7 @@ mark = "/plugins/LendiCore/.deployed-" + sha; lobbymark = "/plugins/LendiCore/.l
 force = bool(os.environ.get("FORCE"))
 def offline_by_log():
     t = (rd("/logs/latest.log") or b"").decode("utf8", "replace").splitlines()[-80:]
-    return any("Stopping server" in l or "Closing Server" in l for l in t)
+    return any(("Stopping server" in l or "Closing Server" in l or "RegionFile I/O tasks" in l or "Awaiting termination" in l) for l in t)
 off_log = offline_by_log()
 if rd(mark) is not None and not force and (rd(lobbymark) is not None or not off_log): print("already deployed", sha, "(lobby swap waits for server STOP)"); sys.exit(0)
 
