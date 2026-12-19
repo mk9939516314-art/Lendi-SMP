@@ -1,11 +1,11 @@
-import re, sf
+import re, sf, io, zipfile
 c = sf.connect()
-def rd(p):
-    try: return c.open(p).read().decode("utf8","replace")
-    except Exception as e: return "ERR %s" % e
-t = rd("/plugins/BedWars/config.yml").splitlines()
-i = [k for k, l in enumerate(t) if l.startswith("resources")]
-print("CFGRES", "\n".join(t[i[0]:i[0] + 70]) if i else "no resources section")
-print("CFGKEYS", [l for l in t if re.match(r"^[a-z\-]+:", l)][:80])
-s = rd("/plugins/BedWars/shop.yml"); print("SHOPLEN", len(s)); print("SHOP", s[:3500])
-print("FILES", c.listdir("/plugins/BedWars"))
+z = zipfile.ZipFile(io.BytesIO(c.open("/plugins/BedWars.jar").read()))
+print("JARFILES", [n for n in z.namelist() if n.endswith((".yml", ".json")) and "/" not in n or "shop" in n.lower()][:20])
+for n in ("shop.yml", "config.yml"):
+    if n in z.namelist():
+        t = z.read(n).decode("utf8", "replace")
+        if n == "shop.yml":
+            print("SHOPJAR", t[:9000])
+        else:
+            i = t.find("resources:"); print("CFGJAR", t[i:i+900])
