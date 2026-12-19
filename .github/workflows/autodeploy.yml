@@ -17,6 +17,8 @@ jobs:
       - run: pip install paramiko pyyaml
       - name: quick SFTP check
         id: chk
+        env:
+          SFTP_KEY: ${{ secrets.SFTP_KEY }}
         run: |
           python - <<'PY' > chk.txt 2>&1 || true
           import sf
