@@ -1,6 +1,37 @@
-import os, re, sf, gzip
+import os, io, json, zlib, struct, math, sf, nbtlib
 c = sf.connect()
-t = c.open("/logs/latest.log").read().decode("utf8","replace").splitlines()
-print("\n".join(l[:260] for l in t if re.search(r"(?i)deluxe|duels_menu|WARN|ERROR|Exception|bw |BedWars|arena|teleport", l))[-6000:])
-print("=== BW arena file"); 
-for n in c.listdir("/plugins/BedWars/arenas")[:5]: print(n)
+D = "/world/dimensions/minecraft/duels/region/"
+print("REGIONS", [(f.filename, f.st_size) for f in c.listdir_attr(D)])
+cache = {}
+def region(rx, rz):
+    k = (rx, rz)
+    if k not in cache:
+        try: cache[k] = c.open(D + f"r.{rx}.{rz}.mca").read()
+        except Exception: cache[k] = None
+    return cache[k]
+def block(x, y, z):
+    d = region(x >> 9, z >> 9)
+    if d is None: return "NOREGION"
+    cx, cz = (x >> 4) & 31, (z >> 4) & 31
+    o = struct.unpack(">I", b"\0" + d[(cx + cz * 32) * 4:(cx + cz * 32) * 4 + 3])[0]
+    if not o: return "NOCHUNK"
+    p = o * 4096; ln = struct.unpack(">I", d[p:p + 4])[0]
+    nb = nbtlib.File.parse(io.BytesIO(zlib.decompress(d[p + 5:p + 4 + ln])))
+    nb = nb.get("") or nb
+    for s in nb["sections"]:
+        if int(s["Y"]) == (y >> 4):
+            bs = s["block_states"]; pal = [str(e["Name"]) for e in bs["palette"]]
+            if len(pal) == 1 or "data" not in bs: return pal[0]
+            bits = max(4, (len(pal) - 1).bit_length()); per = 64 // bits
+            i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15)
+            w = int(bs["data"][i // per]) & 0xFFFFFFFFFFFFFFFF
+            return pal[(w >> ((i % per) * bits)) & ((1 << bits) - 1)]
+    return "minecraft:air"
+j = json.load(open("duel-arenas.json")); bad = 0
+for ar in j["arenas"]:
+    for k in ("a", "b"):
+        x, y, z = [math.floor(v) for v in ar[k]]
+        b, a1, a2 = block(x, y - 1, z), block(x, y, z), block(x, y + 1, z)
+        ok = "air" not in b and "air" in a1 and "air" in a2
+        bad += (not ok); print("VERIFY", "OK " if ok else "BAD", ar["name"], k, (x, y, z), b, a1, a2)
+print("VERIFY_BAD", bad)
