@@ -152,6 +152,7 @@ def _():
     bz = zipfile.ZipFile("assets/bw.zip")
     regs = {n: bz.read(n) for n in bz.namelist() if "/region/" in n and n.endswith(".mca")}
     for w in ("bw_solo", "bw_duo", "bw_squad"):
+        if os.environ.get("SKIP_REGIONS"): break
         for n, b in regs.items(): wr(DM + w + "/region/" + n.rsplit("/", 1)[1], b)
         say("OK  ", w, "regions", len(regs))
     CH = {}
@@ -204,12 +205,13 @@ def _():
                 st = min(hc, key=lambda c_: (c_[0] - cx_) ** 2 + (c_[1] - cz_) ** 2)
                 sp = min((c_ for c_ in hc if m.hypot(c_[0] - st[0], c_[1] - st[1]) >= 3), key=lambda c_: abs(m.hypot(c_[0] - st[0], c_[1] - st[1]) - 3.2), default=st)
                 say("  house", col, "store", st, "spawner", sp, "cells", len(hc))
-                for k in ("bronze", "iron", "gold"): spawners.append({"location": L(sp[0] + .5, BY + 1, sp[1] + .5), "type": k, "team": col.title()})
+                for k in ("iron", "gold"): spawners.append({"location": L(sp[0] + .5, BY + 1, sp[1] + .5), "type": k, "team": col.title()})
                 stores.append({"loc": L(st[0] + .5, BY + 1, st[1] + .5, m.degrees(m.atan2(-(bx - st[0]), bz - st[1]))), "parent": "true", "type": "VILLAGER"})
             else:
-                for k in ("bronze", "iron"): spawners.append({"location": L(sx + .5, sy, sz + .5), "type": k, "team": col.title()})
+                for k in ("iron", "gold"): spawners.append({"location": L(sx + .5, sy, sz + .5), "type": k, "team": col.title()})
                 stores.append({"loc": L(sx + 2.5, sy, sz + .5), "parent": "true", "type": "VILLAGER"})
-        for (x, y, z) in DIAM + EMER: spawners.append({"location": L(x + .5, y + 1, z + .5), "type": "gold"})
+        for (x, y, z) in DIAM: spawners.append({"location": L(x + .5, y + 1, z + .5), "type": "diamond"})
+        for (x, y, z) in EMER: spawners.append({"location": L(x + .5, y + 1, z + .5), "type": "emerald"})
         return {"name": name, "pauseCountdown": 20, "gameTime": 2400, "world": wname, "pos1": L(-110, 0, -120), "pos2": L(110, 255, 120),
                 "specSpawn": L(0.5, 100, 0.5), "lobbySpawn": L(0.5, 151, 0.5), "lobbySpawnWorld": wname, "minPlayers": minp, "teams": teams, "spawners": spawners, "stores": stores}
     for fn, wn, per in (("solo", "bw_solo", 1), ("duo", "bw_duo", 2), ("squad", "bw_squad", 4)):
