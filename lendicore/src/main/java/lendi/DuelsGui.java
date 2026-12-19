@@ -73,6 +73,7 @@ public class DuelsGui implements Listener, CommandExecutor {
                 inv.setItem(11, item(Material.DIAMOND_SWORD, "§b§l1v1 QUEUE", List.of("§7Random arena, kit chuno,", "§7opponent milte hi match shuru.", "", "§7Queue me abhi: §f" + e.waitingAll(), "§eClick = kit menu"), "open:kits"));
                 inv.setItem(13, item(Material.NETHERITE_HELMET, "§c§lPRACTICE MODE", List.of("§7Random arena me Yodha bot ke saath", "§7practice. Bot: full netherite + totems.", "§7★ Nether Star se kit badlo.", "", "§eClick = practice shuru"), "practice"));
                 inv.setItem(15, item(Material.PLAYER_HEAD, "§e§lCHALLENGE FRIEND", List.of("§7Online player ko duel bhejo", "", "§eClick = player list"), "open:challenge"));
+                inv.setItem(22, item(Material.NETHERITE_SWORD, "§6§lFFA ARENA", List.of("§7Bada universal PvP map: sab players", "§7ek saath, netherite kit.", "§7Kill = health refill.", "", "§eClick = FFA join"), "ffa"));
                 inv.setItem(29, item(Material.BOOK, "§6§lTUMHARE STATS", List.of(e.statLine(p)), "stats"));
                 inv.setItem(31, item(Material.BARRIER, q ? "§c§lQUEUE SE BAHAR" : "§c§lLEAVE", List.of("§7Queue / practice / match chhodo"), "leave"));
                 inv.setItem(33, item(Material.COMPASS, "§a§lLOBBY", List.of("§7Wapas lobby spawn"), "lobby"));
@@ -101,6 +102,7 @@ public class DuelsGui implements Listener, CommandExecutor {
             if (a.startsWith("q:")) e.queueCmd(p, a.substring(2));
             else if (a.startsWith("c:")) e.duelCmd(p, new String[]{a.substring(2), "netherite"});
             else switch (a) {
+                case "ffa" -> e.ffaJoin(p);
                 case "practice" -> e.botCmd(p, new String[0]);
                 case "leave" -> { if (!e.leaveAll(p, true)) p.sendMessage("§7Tum queue/practice/match me nahi ho."); }
                 case "stats" -> p.sendMessage("§6§lDUEL STATS §7» " + e.statLine(p));

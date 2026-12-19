@@ -15,7 +15,7 @@ import java.util.*;
 public class Core extends JavaPlugin implements Listener {
     private final Map<String, String> groupOf = new HashMap<>();
     private final Map<String, List<String>> groups = new LinkedHashMap<>();
-    DuelEngine engine; Set<String> smpAllowed = new HashSet<>();
+    MapManager maps; DuelEngine engine; Set<String> smpAllowed = new HashSet<>();
     final Map<String, Deque<UUID>> queues = new HashMap<>();
     final Map<UUID, String> inQ = new HashMap<>();
     private File file;
@@ -36,7 +36,7 @@ public class Core extends JavaPlugin implements Listener {
         heartsKey = new NamespacedKey(this, "ls_hearts");
         lsWorlds.addAll(getConfig().getStringList("lifesteal-worlds"));
         Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyHearts(p); }, 100L, 100L);
-        engine = new DuelEngine(this); engine.init(); new DuelsGui(this, engine).init(); Bukkit.getScheduler().runTaskLater(this, this::buildBwLobbies, 60L); new ShopNpc(this).init();
+        engine = new DuelEngine(this); engine.init(); new DuelsGui(this, engine).init(); maps = new MapManager(this); Bukkit.getScheduler().runTaskLater(this, this::setupMaps, 40L); Bukkit.getScheduler().runTaskLater(this, this::buildBwLobbies, 60L); new ShopNpc(this).init();
         smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
     }
@@ -96,6 +96,12 @@ public class Core extends JavaPlugin implements Listener {
         }, 10L);
     }
 
+    void setupMaps() {
+        try {
+            for (DuelEngine.Arena a : engine.arenas) maps.ensure(a.world, a.a, a.border);
+            if (engine.ffaWorld != null && !engine.ffaSpawns.isEmpty()) maps.ensure(engine.ffaWorld, engine.ffaSpawns.get(0), engine.ffaBorder);
+        } catch (Throwable t) { getLogger().severe("setupMaps: " + t); t.printStackTrace(); }
+    }
     // ---------- BedWars waiting lobby (platform at y=150, built via API so it always exists)
     void buildBwLobbies() {
         for (String wn : getConfig().getStringList("bedwars-worlds")) {
