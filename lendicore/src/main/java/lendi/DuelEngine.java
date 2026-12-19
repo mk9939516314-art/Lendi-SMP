@@ -45,8 +45,9 @@ public class DuelEngine implements Listener, CommandExecutor {
 
     void init() {
         load();
-        for (String n : new String[]{"lq", "bot", "duel", "accept", "deny", "leave"}) { PluginCommand pc = core.getCommand(n); if (pc != null) pc.setExecutor(this); }
+        for (String n : new String[]{"lq", "bot", "duel", "accept", "deny", "leave", "stats"}) { PluginCommand pc = core.getCommand(n); if (pc != null) pc.setExecutor(this); }
         Bukkit.getPluginManager().registerEvents(this, core);
+        Bukkit.getScheduler().runTaskTimer(core, this::queueTick, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(core, () -> {
             for (World w : Bukkit.getWorlds()) for (LivingEntity m : w.getLivingEntities()) if (isBot(m)) {
                 var at = m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
@@ -117,7 +118,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         p.setHealth(at != null ? at.getValue() : 20); p.setFoodLevel(20); p.setSaturation(20f); p.setFireTicks(0); p.setFallDistance(0f);
         p.setLevel(0); p.setExp(0f);
     }
-    void toLobby(Player p) { Location l = core.lobby(); if (l != null) p.teleport(l); }
+    void toLobby(Player p) { Location l = core.lobby(); if (l != null) tp(p, l); }
 
     // ---------- kits
     Enchantment en(String k) { return org.bukkit.Registry.ENCHANTMENT.get(NamespacedKey.minecraft(k)); }
@@ -241,6 +242,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         switch (c.getName()) {
             case "lq" -> queueCmd(p, a.length > 0 ? a[0].toLowerCase() : "");
             case "bot" -> botCmd(p, a);
+            case "stats" -> p.sendMessage("§6§lDUEL STATS §7» " + statLine(p));
             case "leave" -> { if (!leaveAll(p, true)) p.sendMessage("§7Tum kisi duel/practice me nahi ho."); }
             case "duel" -> duelCmd(p, a);
             case "accept" -> acceptCmd(p);
@@ -250,27 +252,79 @@ public class DuelEngine implements Listener, CommandExecutor {
     }
     boolean hubWorld(Player p) { String g = core.groupName(p.getWorld()); return "hub".equals(g); }
 
+    // ---------- queue (kit queues + "random" queue that matches with anyone)
+    static final String ANY = "random";
+    int waiting(String kit) { Deque<UUID> d = core.queues.get(kit); return d == null ? 0 : (int) d.stream().filter(u -> { Player o = Bukkit.getPlayer(u); return o != null && o.isOnline(); }).count(); }
+    int waitingAll() { int n = 0; for (String k : core.queues.keySet()) n += waiting(k); return n; }
+    void leaveQueue(Player p, boolean msg) {
+        String k = core.inQ.remove(p.getUniqueId());
+        if (k != null) { Deque<UUID> d = core.queues.get(k); if (d != null) d.remove(p.getUniqueId()); }
+        queuedAt.remove(p.getUniqueId());
+        if (msg) p.sendMessage(k != null ? "§c§lQUEUE §7» Queue se bahar aa gaye." : "§7Tum queue me nahi ho.");
+    }
+    final Map<UUID, Long> queuedAt = new HashMap<>();
+    /** poll the oldest valid waiting player from the given queue (null if none) */
+    Player pollValid(String queue, Player self) {
+        Deque<UUID> dq = core.queues.get(queue); if (dq == null) return null;
+        while (!dq.isEmpty()) {
+            Player o = Bukkit.getPlayer(dq.poll());
+            if (o != null && o.isOnline() && o != self && !busy(o) && hubWorld(o) && queue.equals(core.inQ.get(o.getUniqueId()))) return o;
+        }
+        return null;
+    }
     void queueCmd(Player p, String arg) {
-        if (arg.isEmpty() || arg.equals("leave")) {
-            String k = core.inQ.remove(p.getUniqueId());
-            if (k != null) core.queues.getOrDefault(k, new ArrayDeque<>()).remove(p.getUniqueId());
-            p.sendMessage(k != null ? "§cQueue se bahar aa gaye." : "§7Tum queue me nahi ho."); return;
-        }
-        if (!KITS.contains(arg)) { p.sendMessage("§cKit nahi mila. Kits: §f" + String.join(", ", KITS)); return; }
-        if (busy(p)) { p.sendMessage("§cPehle /leave karo."); return; }
+        if (arg.isEmpty() || arg.equals("leave")) { leaveQueue(p, true); return; }
+        if (arg.equals("any")) arg = ANY;
+        if (!KITS.contains(arg) && !arg.equals(ANY)) { p.sendMessage("§cKit nahi mila. Kits: §f" + String.join(", ", KITS) + ", random"); return; }
+        if (busy(p)) { p.sendMessage("§cPehle §f/leave §ckaro."); return; }
         if (!hubWorld(p)) { p.sendMessage("§cDuels sirf lobby se. Pehle §e/lobby"); return; }
-        if (arenas.isEmpty() || world() == null) { p.sendMessage("§cArenas abhi ready nahi hain, admin ko batao."); return; }
+        if (arenas.isEmpty() || world() == null) { p.sendMessage("§cArenas abhi ready nahi hain (world '" + worldName + "' / arenas " + arenas.size() + "). Admin ko batao."); core.getLogger().warning("queue refused: arenas=" + arenas.size() + " world=" + world()); return; }
         if (core.inQ.containsKey(p.getUniqueId())) { p.sendMessage("§cPehle se queue me ho (§e" + core.inQ.get(p.getUniqueId()) + "§c). Bahar: §f/lq leave"); return; }
-        Deque<UUID> dq = core.queues.computeIfAbsent(arg, x -> new ArrayDeque<>());
-        Player other = null;
-        while (!dq.isEmpty()) { Player o = Bukkit.getPlayer(dq.poll()); if (o != null && o.isOnline() && o != p && !busy(o) && hubWorld(o)) { other = o; break; } }
-        if (other != null) { core.inQ.remove(other.getUniqueId()); start(other, p, arg); }
-        else {
-            dq.add(p.getUniqueId()); core.inQ.put(p.getUniqueId(), arg);
-            p.sendMessage("§a§lQUEUE §7» Tum queue me ho (kit §b" + arg + "§7). §eWaiting for another player...");
-            p.sendMessage("§7Dusra player aate hi match turant shuru hoga! §8(/lq leave = bahar)");
-            Bukkit.getScheduler().runTaskLater(core, () -> { if (p.isOnline() && arg.equals(core.inQ.get(p.getUniqueId()))) p.sendMessage("§e§lQUEUE §7» Abhi koi aur queue me nahi hai. Tab tak §c/bot §7se practice karo (Yodha bot) ya dost ko bolo §f/lq " + arg); }, 300L);
+        Player other = null; String kit = arg;
+        if (arg.equals(ANY)) {
+            for (String k : new ArrayList<>(core.queues.keySet())) { other = pollValid(k, p); if (other != null) { kit = k.equals(ANY) ? KITS.get(rnd.nextInt(KITS.size())) : k; break; } }
+        } else {
+            other = pollValid(arg, p);
+            if (other == null) { other = pollValid(ANY, p); }
         }
+        if (other != null) { core.inQ.remove(other.getUniqueId()); queuedAt.remove(other.getUniqueId()); core.getLogger().info("[Duels] match " + p.getName() + " vs " + other.getName() + " kit=" + kit); start(other, p, kit); return; }
+        core.queues.computeIfAbsent(arg, x -> new ArrayDeque<>()).add(p.getUniqueId()); core.inQ.put(p.getUniqueId(), arg); queuedAt.put(p.getUniqueId(), System.currentTimeMillis());
+        core.getLogger().info("[Duels] " + p.getName() + " queued " + arg);
+        p.sendMessage("§a§lQUEUE §7» Queue join: §b" + arg + "§7. Dusra player aate hi match shuru! §8(/lq leave = bahar)");
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.5f);
+        final String qk = arg;
+        Bukkit.getScheduler().runTaskLater(core, () -> { if (p.isOnline() && qk.equals(core.inQ.get(p.getUniqueId()))) p.sendMessage("§e§lQUEUE §7» Abhi koi aur queue me nahi hai. Tab tak §c/bot §7se Yodha practice bot ke saath practice karo, ya dost ko bolo §f/lq " + qk); }, 300L);
+    }
+    void queueTick() {
+        long now = System.currentTimeMillis();
+        for (UUID u : new ArrayList<>(core.inQ.keySet())) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || !p.isOnline() || busy(p)) { core.inQ.remove(u); queuedAt.remove(u); continue; }
+            long sec = (now - queuedAt.getOrDefault(u, now)) / 1000;
+            p.sendActionBar(Component.text("§b§lQUEUE §7" + core.inQ.get(u) + " §8| §f" + (sec / 60) + ":" + String.format("%02d", sec % 60) + " §8| §7Queue me: §f" + waitingAll() + " §8| §c/lq leave"));
+        }
+    }
+    // ---------- stats
+    File statsFile() { return new File(core.getDataFolder(), "duel-stats.yml"); }
+    YamlConfiguration stats;
+    void stat(UUID u, boolean win) {
+        try {
+            if (stats == null) stats = YamlConfiguration.loadConfiguration(statsFile());
+            String b = u.toString();
+            int w = stats.getInt(b + ".w"), l = stats.getInt(b + ".l"), st = stats.getInt(b + ".streak"), best = stats.getInt(b + ".best");
+            if (win) { w++; st++; best = Math.max(best, st); } else { l++; st = 0; }
+            stats.set(b + ".w", w); stats.set(b + ".l", l); stats.set(b + ".streak", st); stats.set(b + ".best", best); stats.save(statsFile());
+        } catch (Exception ex) { core.getLogger().warning("stats " + ex); }
+    }
+    String statLine(Player p) {
+        if (stats == null) stats = YamlConfiguration.loadConfiguration(statsFile());
+        String b = p.getUniqueId().toString(); int w = stats.getInt(b + ".w"), l = stats.getInt(b + ".l");
+        return "§aWins: §f" + w + " §8| §cLosses: §f" + l + " §8| §eW/L: §f" + (l == 0 ? w : String.format("%.2f", (double) w / l)) + " §8| §6Streak: §f" + stats.getInt(b + ".streak") + " §8(best " + stats.getInt(b + ".best") + ")";
+    }
+    /** safe teleport: async with chunk load, logs if it fails */
+    void tp(Player p, Location l) {
+        if (l == null || l.getWorld() == null) { core.getLogger().warning("[Duels] tp to null/unloaded world for " + p.getName()); return; }
+        p.teleportAsync(l).thenAccept(ok -> { if (!ok) core.getLogger().warning("[Duels] teleport failed for " + p.getName() + " -> " + l); });
     }
     void duelCmd(Player p, String[] a) {
         if (a.length == 0) { p.sendMessage("§e/duel <player> [kit]  §7| §e/lq <kit> §7(queue)"); return; }
@@ -308,7 +362,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         Bukkit.getScheduler().runTaskLater(core, () -> {
             if (!matches.containsKey(p1.getUniqueId())) return;
             reset(p1); reset(p2); give(p1, kit); give(p2, kit);
-            p1.teleport(loc(ar.a, ar.ya)); p2.teleport(loc(ar.b, ar.yb));
+            tp(p1, loc(ar.a, ar.ya)); tp(p2, loc(ar.b, ar.yb));
             final int[] n = {5};
             m.task = Bukkit.getScheduler().runTaskTimer(core, () -> {
                 if (m.ending) { if (m.task != null) m.task.cancel(); return; }
@@ -321,7 +375,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         if (m.ending) return; m.ending = true; m.live = false;
         if (m.task != null) m.task.cancel();
         for (Player p : new Player[]{m.p1, m.p2}) if (p != null && p.isOnline()) {
-            boolean w = p == winner;
+            boolean w = p == winner; stat(p.getUniqueId(), w);
             p.sendTitle(w ? "§a§lVICTORY!" : "§c§lDEFEAT", why, 0, 50, 10);
             p.sendMessage((w ? "§a§lJEET GAYE! " : "§c§lHAAR GAYE. ") + "§7Winner: §f" + (winner != null ? winner.getName() : "-"));
         }
@@ -340,7 +394,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         Match m = matches.get(p.getUniqueId());
         if (m != null) { any = true; if (!m.ending) end(m, other(m, p), "Opponent ne leave kiya"); }
         if (practice.containsKey(p.getUniqueId())) { any = true; clearBots(p); practice.remove(p.getUniqueId()); reset(p); restore(p); toLobby(p); }
-        String k = core.inQ.remove(p.getUniqueId()); if (k != null) { core.queues.getOrDefault(k, new ArrayDeque<>()).remove(p.getUniqueId()); any = true; }
+        if (core.inQ.containsKey(p.getUniqueId())) { leaveQueue(p, false); any = true; }
         if (any && msg) p.sendMessage("§aBahar aa gaye.");
         return any;
     }
@@ -356,7 +410,7 @@ public class DuelEngine implements Listener, CommandExecutor {
             List<Arena> pa = new ArrayList<>(); for (Arena x : arenas) if (x.pp != null) pa.add(x);
             Arena ar = pa.get(rnd.nextInt(pa.size()));
             snap(p); reset(p); give(p, "netherite"); p.getInventory().setItem(8, star());
-            p.teleport(loc(ar.pp, ar.py)); practice.put(p.getUniqueId(), ar);
+            practice.put(p.getUniqueId(), ar); tp(p, loc(ar.pp, ar.py));
             p.sendMessage("§a§lPRACTICE §7» Random arena me aa gaye (§f" + ar.name + "§7). Netherite kit mil gayi. §e★ Nether Star §7se kit badlo.");
             p.sendMessage("§7Bahar jaane ke liye §f/leave §7ya §f/lobby");
         }
@@ -419,7 +473,7 @@ public class DuelEngine implements Listener, CommandExecutor {
             if (e instanceof EntityDamageByEntityEvent be && !(be.getDamager() instanceof Player)) { }
             if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) {
                 e.setCancelled(true); p.setHealth(p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()); p.setFallDistance(0f);
-                p.teleport(loc(ar.pp, ar.py));
+                tp(p, loc(ar.pp, ar.py));
             }
         }
     }

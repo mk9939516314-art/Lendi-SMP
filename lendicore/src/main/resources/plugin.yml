@@ -34,3 +34,8 @@ commands:
     description: Deny duel
   leave:
     description: Leave duel or practice
+  duelsmenu:
+    description: Duels menu
+    aliases: [duels, pvp]
+  stats:
+    description: Duel stats

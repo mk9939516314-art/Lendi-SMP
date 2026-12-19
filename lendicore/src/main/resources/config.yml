@@ -15,5 +15,5 @@ spawns:
 smp-open: true
 smp-allowed: [redshotog, spiderxswastik, void21738]
 bedwars-worlds: [bw_solo, bw_duo, bw_squad]
-visible-commands: [smp, lobby, hub, l, leave, bot, bots, practice, hearts, lq, duel, accept, deny, msg, tell, w, r, reply, tpa, tpaccept, tpdeny, tpahere, home, homes, sethome, delhome, back, ob, island, is, oneblock, bw, bedwars, help, list, spawn, trust, untrust, accesstrust, containertrust, abandonclaim, claimslist, trapped, lifesteal, mail, rules, ignore, nick]
+visible-commands: [duelsmenu, duels, pvp, stats, smp, lobby, hub, l, leave, bot, bots, practice, hearts, lq, duel, accept, deny, msg, tell, w, r, reply, tpa, tpaccept, tpdeny, tpahere, home, homes, sethome, delhome, back, ob, island, is, oneblock, bw, bedwars, help, list, spawn, trust, untrust, accesstrust, containertrust, abandonclaim, claimslist, trapped, lifesteal, mail, rules, ignore, nick]
 lifesteal-worlds: [lifesteal, lifesteal_nether, lifesteal_the_end]

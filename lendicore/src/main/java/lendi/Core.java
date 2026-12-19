@@ -36,7 +36,7 @@ public class Core extends JavaPlugin implements Listener {
         heartsKey = new NamespacedKey(this, "ls_hearts");
         lsWorlds.addAll(getConfig().getStringList("lifesteal-worlds"));
         Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyHearts(p); }, 100L, 100L);
-        engine = new DuelEngine(this); engine.init(); new ShopNpc(this).init();
+        engine = new DuelEngine(this); engine.init(); new DuelsGui(this, engine).init(); Bukkit.getScheduler().runTaskLater(this, this::buildBwLobbies, 60L); new ShopNpc(this).init();
         smpAllowed = new HashSet<>(); for (String n : getConfig().getStringList("smp-allowed")) smpAllowed.add(n.toLowerCase());
         getLogger().info("LendiCore on: " + groups.keySet());
     }
@@ -95,6 +95,27 @@ public class Core extends JavaPlugin implements Listener {
             applyHearts(p);
         }, 10L);
     }
+
+    // ---------- BedWars waiting lobby (platform at y=150, built via API so it always exists)
+    void buildBwLobbies() {
+        for (String wn : getConfig().getStringList("bedwars-worlds")) {
+            World w = Bukkit.getWorld(wn); if (w == null) continue;
+            try { buildBwLobby(w); } catch (Throwable t) { getLogger().warning("bw lobby " + wn + ": " + t); }
+        }
+    }
+    void buildBwLobby(World w) {
+        int y = 150, r = 12;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            boolean edge = Math.abs(x) == r || Math.abs(z) == r;
+            w.getBlockAt(x, y, z).setType(edge ? Material.SEA_LANTERN : ((x + z) % 2 == 0 ? Material.WHITE_CONCRETE : Material.LIGHT_GRAY_CONCRETE), false);
+            w.getBlockAt(x, y - 1, z).setType(Material.BARRIER, false);
+            for (int h = 1; h <= 6; h++) w.getBlockAt(x, y + h, z).setType(edge ? Material.BARRIER : Material.AIR, false);
+            if (edge) w.getBlockAt(x, y + 1, z).setType(Material.WHITE_STAINED_GLASS, false);
+        }
+        for (int h = 1; h <= 3; h++) { w.getBlockAt(0, y + h, 0).setType(Material.AIR, false); }
+        getLogger().info("BedWars waiting lobby built in " + w.getName());
+    }
+    @EventHandler public void onWorldLoadBw(org.bukkit.event.world.WorldLoadEvent e) { if (getConfig().getStringList("bedwars-worlds").contains(e.getWorld().getName())) Bukkit.getScheduler().runTaskLater(this, () -> buildBwLobby(e.getWorld()), 20L); }
 
     // ---------- Lifesteal (own, guaranteed only in lifesteal worlds)
     int hearts(Player p) { return p.getPersistentDataContainer().getOrDefault(heartsKey, org.bukkit.persistence.PersistentDataType.INTEGER, 10); }
