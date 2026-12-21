@@ -26,7 +26,7 @@ import java.util.*;
 /** Own 1v1 duel + queue + practice-dummy engine (replaces Duels plugin). */
 public class DuelEngine implements Listener, CommandExecutor {
     static class Arena { String name, world; double[] a, b, border; float ya, yb; boolean used; double[] pp; float py; List<double[]> bots = new ArrayList<>(); }
-    static class Match { Player p1, p2; Arena ar; String kit; boolean live, ending; BukkitTask task; }
+    static class Match { Player p1, p2; Arena ar; String kit; boolean live, ending, complete; BukkitTask task; int round = 1, s1, s2; static final int MAX = 3; }
     static class Req { UUID from; String kit; long exp; }
 
     final Core core; final File snapDir; final NamespacedKey botKey, starKey;
@@ -58,6 +58,7 @@ public class DuelEngine implements Listener, CommandExecutor {
                 if (at != null && m.getHealth() < at.getValue()) m.setHealth(at.getValue());
             }
         }, 20L, 10L);
+        Bukkit.getScheduler().runTaskLater(core, () -> { for (Arena ar : ready()) cleanBarriers(ar); }, 2400L);
         Bukkit.getScheduler().runTaskLater(core, () -> {
             for (Arena ar : arenas) { World w = Bukkit.getWorld(ar.world); if (w != null) for (LivingEntity m : w.getLivingEntities()) if (isBot(m)) m.remove(); }
         }, 100L);
@@ -130,6 +131,10 @@ public class DuelEngine implements Listener, CommandExecutor {
         for (int i = 0; i + 1 < ench.length; i += 2) { Enchantment e = en((String) ench[i]); if (e != null) s.addUnsafeEnchantment(e, (Integer) ench[i + 1]); }
         return s;
     }
+    ItemStack rockets(int n) {
+        ItemStack s = new ItemStack(Material.FIREWORK_ROCKET, n); var m = (org.bukkit.inventory.meta.FireworkMeta) s.getItemMeta();
+        m.setPower(3); s.setItemMeta(m); return s;
+    }
     void put(Player p, int slot, ItemStack s) { if (s != null) p.getInventory().setItem(slot, s); }
     void give(Player p, String kit) {
         var inv = p.getInventory(); inv.clear();
@@ -154,6 +159,7 @@ public class DuelEngine implements Listener, CommandExecutor {
                 nethArmor(p);
                 put(p, 0, it("NETHERITE_SWORD", 1, "sharpness", 5, "unbreaking", 3)); put(p, 1, it("MACE", 1, "density", 5, "unbreaking", 3, "mending", 1, "wind_burst", 3));
                 put(p, 2, it("WIND_CHARGE", 64)); put(p, 3, it("ENDER_PEARL", 8)); put(p, 4, it("ENCHANTED_GOLDEN_APPLE", 8)); put(p, 5, it("GOLDEN_APPLE", 16)); put(p, 6, it("COOKED_BEEF", 64)); put(p, 7, it("SHIELD", 1)); put(p, 8, it("NETHERITE_AXE", 1, "sharpness", 5)); put(p, 9, it("TOTEM_OF_UNDYING", 4));
+                put(p, 10, it("NETHERITE_SPEAR", 1, "lunge", 3, "sharpness", 5, "unbreaking", 3, "mending", 1, "fire_aspect", 2, "looting", 3)); put(p, 11, it("ELYTRA", 1, "unbreaking", 3, "mending", 1)); put(p, 12, rockets(64));
                 inv.setItemInOffHand(it("TOTEM_OF_UNDYING", 1));
             }
             case "nethpot" -> {
@@ -233,7 +239,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         put(p, 1, it("BOW", 1, "power", 5, "unbreaking", 3, "infinity", 1)); put(p, 2, it("GOLDEN_APPLE", 16)); put(p, 3, it("ENDER_PEARL", 16));
         put(p, 4, it("WIND_CHARGE", 64)); put(p, 5, it("COOKED_BEEF", 64));
         put(p, 6, it("MACE", 1, "density", 5, "unbreaking", 3, "mending", 1, "wind_burst", 3));
-        put(p, 7, it("NETHERITE_SPEAR", 1)); put(p, 8, it("NETHERITE_AXE", 1, "sharpness", 5, "efficiency", 5, "unbreaking", 3));
+        put(p, 7, it("NETHERITE_SPEAR", 1, "lunge", 3, "sharpness", 5, "unbreaking", 3, "mending", 1, "fire_aspect", 2, "looting", 3)); put(p, 8, it("NETHERITE_AXE", 1, "sharpness", 5, "efficiency", 5, "unbreaking", 3));
         put(p, 9, it("ARROW", 64)); put(p, 10, it("TOTEM_OF_UNDYING", 4)); put(p, 11, it("SHIELD", 1, "unbreaking", 3)); put(p, 12, it("ENCHANTED_GOLDEN_APPLE", 8)); put(p, 13, it("GOLDEN_CARROT", 32));
         inv.setItemInOffHand(it("TOTEM_OF_UNDYING", 1));
     }
@@ -362,17 +368,93 @@ public class DuelEngine implements Listener, CommandExecutor {
         for (Player p : new Player[]{p1, p2}) { snap(p); core.inQ.remove(p.getUniqueId()); }
         p1.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + p2.getName() + " §7(" + kit + ", arena " + ar.name + ")");
         p2.sendMessage("§a§lMATCH MIL GAYA! §7vs §f" + p1.getName() + " §7(" + kit + ", arena " + ar.name + ")");
-        Bukkit.getScheduler().runTaskLater(core, () -> {
-            if (!matches.containsKey(p1.getUniqueId())) return;
-            reset(p1); reset(p2); give(p1, kit); give(p2, kit);
-            tp(p1, loc(ar, ar.a, ar.ya)); tp(p2, loc(ar, ar.b, ar.yb));
-            final int[] n = {5};
-            m.task = Bukkit.getScheduler().runTaskTimer(core, () -> {
-                if (m.ending) { if (m.task != null) m.task.cancel(); return; }
-                if (n[0] > 0) { for (Player p : new Player[]{p1, p2}) p.sendTitle("§e" + n[0], "§7vs " + (p == p1 ? p2 : p1).getName(), 0, 25, 0); n[0]--; }
-                else { m.live = true; for (Player p : new Player[]{p1, p2}) p.sendTitle("§a§lFIGHT!", "", 0, 30, 10); m.task.cancel(); }
-            }, 10L, 20L);
-        }, 20L);
+        Bukkit.getScheduler().runTaskLater(core, () -> beginRound(m), 20L);
+    }
+    void beginRound(Match m) {
+        Player p1 = m.p1, p2 = m.p2; Arena ar = m.ar;
+        if (m.ending || !matches.containsKey(p1.getUniqueId()) || !p1.isOnline() || !p2.isOnline()) return;
+        m.live = false; cleanBarriers(ar);
+        for (Player p : new Player[]{p1, p2}) { if (p.isDead()) p.spigot().respawn(); }
+        reset(p1); reset(p2); give(p1, m.kit); give(p2, m.kit);
+        tp(p1, loc(ar, ar.a, ar.ya)); tp(p2, loc(ar, ar.b, ar.yb));
+        final int[] n = {m.round == 1 ? 5 : 3};
+        final String sub = "§7Round §f" + m.round + "§7/" + Match.MAX + " §8| §a" + m.s1 + " §7- §c" + m.s2;
+        m.task = Bukkit.getScheduler().runTaskTimer(core, () -> {
+            if (m.ending) { if (m.task != null) m.task.cancel(); return; }
+            if (n[0] > 0) { for (Player p : new Player[]{p1, p2}) p.sendTitle("§e" + n[0], sub, 0, 25, 0); n[0]--; }
+            else { m.live = true; for (Player p : new Player[]{p1, p2}) p.sendTitle("§a§lFIGHT!", "§7Round " + m.round + "/" + Match.MAX, 0, 30, 10); m.task.cancel(); }
+        }, 10L, 20L);
+    }
+    final Set<String> barrierDone = new HashSet<>();
+    /** removes invisible barrier blocks around both spawn points (budgeted over ticks). */
+    void cleanBarriers(Arena ar) {
+        World w = Bukkit.getWorld(ar.world); if (w == null || !barrierDone.add(ar.world + "/" + ar.name)) return;
+        final int R = 36, H = 34, W = 2 * R + 1; final long per = (long) W * W * H; final long total = per * 2;
+        new org.bukkit.scheduler.BukkitRunnable() { long i = 0; int removed = 0;
+            public void run() {
+                long end = Math.min(total, i + 14000);
+                for (; i < end; i++) {
+                    double[] c = i < per ? ar.a : ar.b; long k = i % per;
+                    int dx = (int) (k % W) - R, dz = (int) ((k / W) % W) - R, dy = (int) (k / ((long) W * W)) - 10;
+                    int y = (int) c[1] + dy; if (y < w.getMinHeight() || y >= w.getMaxHeight()) continue;
+                    var b = w.getBlockAt((int) Math.floor(c[0]) + dx, y, (int) Math.floor(c[2]) + dz);
+                    if (b.getType() == Material.BARRIER) { b.setType(Material.AIR, false); removed++; }
+                }
+                if (i >= total) { core.getLogger().info("[Duels] barriers removed in " + ar.name + ": " + removed); cancel(); }
+            }
+        }.runTaskTimer(core, 1L, 1L);
+    }
+    boolean hasTotem(Player p) {
+        return p.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING || p.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING;
+    }
+    /** one player lost a round: lightning on the loser, inventory emptied, next round or end of match. */
+    void roundKill(Match m, Player loser) {
+        if (m.ending || !m.live) return; m.live = false;
+        Player w = other(m, loser);
+        if (w.getUniqueId().equals(m.p1.getUniqueId())) m.s1++; else m.s2++;
+        Location l = loser.getLocation();
+        if (l.getWorld() != null) { l.getWorld().strikeLightningEffect(l); l.getWorld().playSound(l, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1f, 1f); }
+        var inv = loser.getInventory(); inv.clear(); inv.setArmorContents(new ItemStack[4]); inv.setItemInOffHand(null);
+        var at = loser.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (!loser.isDead()) loser.setHealth(at != null ? at.getValue() : 20);
+        for (Player p : new Player[]{m.p1, m.p2}) if (p.isOnline()) {
+            boolean won = p == w;
+            p.sendTitle(won ? "§a§lROUND JEET!" : "§c§lROUND HAAR", "§a" + m.s1 + " §7- §c" + m.s2 + " §8(" + m.round + "/" + Match.MAX + ")", 0, 40, 10);
+        }
+        if (m.round >= Match.MAX) {
+            m.complete = true; Player win = m.s1 > m.s2 ? m.p1 : m.p2;
+            end(m, win, "§7Final score §a" + m.s1 + " §7- §c" + m.s2); return;
+        }
+        m.round++;
+        Bukkit.getScheduler().runTaskLater(core, () -> beginRound(m), 60L);
+    }
+
+    // ---------- rematch
+    final Map<UUID, Object[]> last = new HashMap<>();   // player -> {opponent uuid, kit, expiry}
+    NamespacedKey rematchKey() { return new NamespacedKey(core, "rematch"); }
+    void giveRematch(Player p, Player opp, String kit) {
+        last.put(p.getUniqueId(), new Object[]{opp.getUniqueId(), kit, System.currentTimeMillis() + 120000});
+        ItemStack st = new ItemStack(Material.NETHER_STAR); var im = st.getItemMeta();
+        im.displayName(Component.text("§a§lREMATCH §7(right-click)")); im.getPersistentDataContainer().set(rematchKey(), org.bukkit.persistence.PersistentDataType.STRING, "1");
+        st.setItemMeta(im); p.getInventory().addItem(st);
+        p.sendMessage("§a§lREMATCH §7- §f" + opp.getName() + " §7ke saath dobara khelne ke liye Nether Star pe right-click karo (2 min).");
+    }
+    @EventHandler public void onRematchUse(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
+        ItemStack st = e.getItem(); if (st == null || !st.hasItemMeta() || !st.getItemMeta().getPersistentDataContainer().has(rematchKey())) return;
+        e.setCancelled(true); Player p = e.getPlayer();
+        Object[] d = last.get(p.getUniqueId());
+        if (d == null || (long) d[2] < System.currentTimeMillis()) { p.sendMessage("§cRematch ka time khatam."); st.setAmount(0); return; }
+        Player t = Bukkit.getPlayer((UUID) d[0]); String kit = (String) d[1];
+        if (t == null || !t.isOnline()) { p.sendMessage("§cOpponent online nahi hai."); return; }
+        if (busy(p) || busy(t) || !hubWorld(p) || !hubWorld(t)) { p.sendMessage("§cDono players lobby me aur free hone chahiye."); return; }
+        Req in = reqs.get(p.getUniqueId());
+        if (in != null && in.from.equals(t.getUniqueId()) && in.exp > System.currentTimeMillis()) { acceptCmd(p); return; }
+        Req r = new Req(); r.from = p.getUniqueId(); r.kit = kit; r.exp = System.currentTimeMillis() + 60000; reqs.put(t.getUniqueId(), r);
+        p.sendMessage("§aRematch request bhej di: §f" + t.getName());
+        t.showTitle(net.kyori.adventure.title.Title.title(Component.text("§e§lREMATCH?"), Component.text("§f" + p.getName() + " §7dobara khelna chahta hai"), net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofSeconds(4), java.time.Duration.ofMillis(500))));
+        t.playSound(t.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
+        t.sendMessage(Component.text("§e" + p.getName() + " §7ne rematch maanga hai  ").append(Component.text("§a§l[ACCEPT]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/accept"))).append(Component.text("  ")).append(Component.text("§c§l[DENY]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/deny"))));
     }
     void end(Match m, Player winner, String why) {
         if (m.ending) return; m.ending = true; m.live = false;
@@ -388,6 +470,7 @@ public class DuelEngine implements Listener, CommandExecutor {
                 if (p.isOnline()) { reset(p); restore(p); toLobby(p); }
             }
             m.ar.used = false;
+            if (m.complete && m.p1.isOnline() && m.p2.isOnline()) Bukkit.getScheduler().runTaskLater(core, () -> { giveRematch(m.p1, m.p2, m.kit); giveRematch(m.p2, m.p1, m.kit); }, 20L);
         }, 60L);
     }
     Player other(Match m, Player p) { return m.p1.getUniqueId().equals(p.getUniqueId()) ? m.p2 : m.p1; }
@@ -495,7 +578,7 @@ public class DuelEngine implements Listener, CommandExecutor {
             if (ffaProt.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis()) { e.setCancelled(true); return; }
             Player killer = null;
             if (e instanceof EntityDamageByEntityEvent be) { Entity d = be.getDamager(); if (d instanceof Projectile pr && pr.getShooter() instanceof Entity sh) d = sh; if (d instanceof Player dp && ffa.contains(dp.getUniqueId()) && dp != p) killer = dp; else if (d instanceof Player) { e.setCancelled(true); return; } }
-            if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) { e.setCancelled(true); ffaDeath(p, killer); }
+            if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount() && !hasTotem(p)) { e.setCancelled(true); ffaDeath(p, killer); }
             return;
         }
         Match m = matches.get(p.getUniqueId());
@@ -506,13 +589,13 @@ public class DuelEngine implements Listener, CommandExecutor {
                 if (!(d instanceof Player dp) || !other(m, p).getUniqueId().equals(dp.getUniqueId())) { e.setCancelled(true); return; }
             }
             double hp = p.getHealth() + p.getAbsorptionAmount();
-            if (e.getFinalDamage() >= hp) { e.setCancelled(true); end(m, other(m, p), "§7" + p.getName() + " haar gaya"); }
+            if (e.getFinalDamage() >= hp && !hasTotem(p)) { e.setCancelled(true); roundKill(m, p); }
             return;
         }
         Arena ar = practice.get(p.getUniqueId());
         if (ar != null) {
             if (e instanceof EntityDamageByEntityEvent be && !(be.getDamager() instanceof Player)) { }
-            if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) {
+            if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount() && !hasTotem(p)) {
                 e.setCancelled(true); p.setHealth(p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()); p.setFallDistance(0f);
                 tp(p, loc(ar, ar.pp, ar.py));
             }
@@ -526,7 +609,7 @@ public class DuelEngine implements Listener, CommandExecutor {
         Player p = e.getEntity(); Match m = matches.get(p.getUniqueId());
         if (m == null && !practice.containsKey(p.getUniqueId())) return;
         e.setKeepInventory(true); e.getDrops().clear(); e.setKeepLevel(true); e.setDroppedExp(0);
-        if (m != null && !m.ending) end(m, other(m, p), p.getName() + " haar gaya");
+        if (m != null && !m.ending) roundKill(m, p);
     }
     @EventHandler public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();

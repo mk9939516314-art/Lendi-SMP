@@ -12,13 +12,13 @@ new = """resources:
     material: IRON_INGOT
     color: GRAY
     name: Iron
-    interval: 1
+    interval: 1.5
     spread: 1.0
   gold:
     material: GOLD_INGOT
     color: GOLD
     name: Gold
-    interval: 3
+    interval: 7.5
     spread: 1.0
   diamond:
     material: DIAMOND
@@ -54,9 +54,9 @@ glass = it("12 of iron", st("white_stained_glass", 4, "&fBlast-Proof Glass"), TE
 ladder = it("4 of iron", st("ladder", 16, "&fLadder")); planks = it("4 of gold", st("oak_planks", 16, "&fOak Wood Planks")); obs = it("4 of emerald", st("obsidian", 4, "&fObsidian"))
 ssword = it("10 of iron", st("stone_sword", 1, "&fStone Sword")); isword = it("7 of gold", st("iron_sword", 1, "&fIron Sword")); dsword = it("4 of emerald", st("diamond_sword", 1, "&fDiamond Sword"))
 kb = it("5 of gold", st("stick", 1, "&fKnockback Stick", None, {"knockback": 1}))
-cl_l = it("20 of iron", st("chainmail_leggings", 1, "&fChainmail Leggings")); cl_b = it("20 of iron", st("chainmail_boots", 1, "&fChainmail Boots"))
-ir_l = it("6 of gold", st("iron_leggings", 1, "&fIron Leggings")); ir_b = it("6 of gold", st("iron_boots", 1, "&fIron Boots"))
-di_l = it("3 of emerald", st("diamond_leggings", 1, "&fDiamond Leggings")); di_b = it("3 of emerald", st("diamond_boots", 1, "&fDiamond Boots"))
+cl_b = it("24 of iron", st("chainmail_boots", 1, "&fChainmail Armor", ["Permanent: leggings + boots", "Auto equip hota hai"]))
+ir_b = it("12 of gold", st("iron_boots", 1, "&fIron Armor", ["Permanent: leggings + boots", "Auto equip hota hai"]))
+di_b = it("6 of emerald", st("diamond_boots", 1, "&fDiamond Armor", ["Permanent: leggings + boots", "Auto equip hota hai"]))
 shears = it("20 of iron", st("shears", 1, "&fShears"))
 wpick = it("10 of iron", st("wooden_pickaxe", 1, "&fWooden Pickaxe", None, {"efficiency": 1})); ipick = it("10 of iron", st("iron_pickaxe", 1, "&fIron Pickaxe", None, {"efficiency": 2}))
 gpick = it("3 of gold", st("golden_pickaxe", 1, "&fGolden Pickaxe", None, {"efficiency": 2, "sharpness": 2})); dpick = it("6 of gold", st("diamond_pickaxe", 1, "&fDiamond Pickaxe", None, {"efficiency": 3}))
@@ -73,7 +73,7 @@ cats = [
  cat("nether_star", "&6Quick Buy", "Sabse zaroori items", [wool, ssword, cl_b, wpick, bow1, speed, tnt, planks, isword, shears, gapple, water]),
  cat("terracotta", "&aBlocks", "Bed bachane ke liye blocks", [wool, clay, glass, endst, ladder, planks, obs]),
  cat("golden_sword", "&aMelee", "Swords aur knockback", [ssword, isword, dsword, kb]),
- cat("iron_boots", "&aArmor", "Permanent armor (leggings + boots)", [cl_l, cl_b, ir_l, ir_b, di_l, di_b]),
+ cat("iron_boots", "&aArmor", "Permanent armor (leggings + boots, auto equip)", [cl_b, ir_b, di_b]),
  cat("stone_pickaxe", "&aTools", "Shears, pickaxe, axe", [shears, wpick, ipick, gpick, dpick, waxe, saxe, iaxe, daxe]),
  cat("bow", "&aRanged", "Bow aur arrows", [arrow, bow1, bow2, bow3]),
  cat("brewing_stand", "&aPotions", "Speed, jump, invisibility", [speed, jump, invis]),
@@ -83,3 +83,12 @@ doc = {"options": {"rows": 3, "render-actual-rows": 6, "render-offset": 18, "ren
 old = rd("/plugins/BedWars/shop.yml")
 if old: wr("/plugins/BedWars/shop.yml.before-hypixel", old)
 wr("/plugins/BedWars/shop.yml", yaml.safe_dump(doc, sort_keys=False, allow_unicode=True)); print("OK shop.yml written, categories:", len(cats), "items:", sum(len(x["items"]) for x in cats))
+
+# ---- BedWars menu: rejoin pearl
+mp = "/plugins/DeluxeMenus/gui_menus/bedwars_menu.yml"; m = rd(mp)
+if m:
+    y = yaml.safe_load(m); items = y.setdefault("items", {})
+    items["rejoin"] = {"material": "ENDER_PEARL", "slot": 22, "display_name": "&d&lREJOIN GAME",
+        "lore": ["&7Agar tumne chalte hue match se", "&7leave kar diya ho to wapas jao", "&8(click karo)"], "left_click_commands": ["[close]", "[player] bw rejoin"]}
+    wr(mp, yaml.safe_dump(y, sort_keys=False, allow_unicode=True)); print("OK bedwars menu rejoin pearl")
+else: print("bedwars_menu.yml missing")

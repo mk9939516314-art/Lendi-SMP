@@ -56,6 +56,12 @@ if t:
     for k in ("passthrough-motd", "passthrough-player-counts"): t = re.sub(r"(?m)^(\s*)%s:.*$" % k, r"\g<1>%s: true" % k, t)
     wr(g, t); print("OK geyser motd passthrough")
 
+# ---- BedWars shop / generators / menu (Hypixel style)
+try:
+    r = subprocess.run([sys.executable, "-u", "bwshop.py"], capture_output=True, text=True, timeout=300)
+    print("BWSHOP:", (r.stdout or "")[-600:], (r.stderr or "")[-300:])
+except BaseException as e: print("bwshop failed:", repr(e)[:150])
+
 # ---- lobby swap (only while stopped) -------------------------------------------
 if stopped and want_lobby:
     base = "/world/dimensions/minecraft/lobby/"
