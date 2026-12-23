@@ -9,3 +9,7 @@ for p in ("/plugins/LendiCore/.bootstrap-done", "/plugins/LendiCore/.configs-rea
     except IOError: print("MISSING", p)
 try: print(c.listdir("/world/dimensions/minecraft"))
 except Exception as e: print(e)
+for p in ("/plugins/LendiCore/.npcs-done", "/plugins/FancyNpcs/npcs.yml", "/world/dimensions/minecraft/smp/region", "/world/dimensions/minecraft/lobby/region", "/world/players/data"):
+    try: print("LS", p, len(c.listdir(p)) if not p.endswith(".yml") else c.stat(p).st_size)
+    except Exception as e: print("LS-MISSING", p)
+print("FANCY:", [l[:160] for l in L if "FancyNpcs" in l][-8:])
