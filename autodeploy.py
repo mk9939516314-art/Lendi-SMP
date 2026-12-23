@@ -19,7 +19,10 @@ def offline_by_log():
     t = (rd("/logs/latest.log") or b"").decode("utf8", "replace").splitlines()[-80:]
     return any(("Stopping server" in l or "Closing Server" in l or "RegionFile I/O tasks" in l or "Awaiting termination" in l) for l in t)
 off_log = offline_by_log()
-if rd(mark) is not None and not force and (rd(lobbymark) is not None or not off_log): print("already deployed", sha, "(lobby swap waits for server STOP)"); sys.exit(0)
+readymark = "/plugins/LendiCore/.configs-ready"; npcmark = "/plugins/LendiCore/.npcs-done"
+need_recover = rd(readymark) is None and rd("/plugins/Geyser-Spigot/config.yml") is not None and rd("/plugins/Multiverse-Core/config.yml") is not None
+need_npc = rd(npcmark) is None and rd("/plugins/LendiCore/.bootstrap-done") is not None
+if rd(mark) is not None and not force and not (off_log and (need_recover or need_npc)) and (rd(lobbymark) is not None or not off_log): print("already deployed", sha, "(lobby swap waits for server STOP)"); sys.exit(0)
 
 # ---- panel (power) -----------------------------------------------------------
 import mcsetup as M
@@ -56,6 +59,10 @@ if t:
     for k in ("passthrough-motd", "passthrough-player-counts"): t = re.sub(r"(?m)^(\s*)%s:.*$" % k, r"\g<1>%s: true" % k, t)
     wr(g, t); print("OK geyser motd passthrough")
 
+# ---- recovery file stage (needs stopped server + generated configs)
+if stopped and need_recover:
+    r = subprocess.run([sys.executable, "-u", "recover.py"], capture_output=True, text=True, timeout=900)
+    print("RECOVER:", (r.stdout or "")[-2500:], (r.stderr or "")[-600:])
 # ---- BedWars shop / generators / menu (Hypixel style)
 try:
     r = subprocess.run([sys.executable, "-u", "bwshop.py"], capture_output=True, text=True, timeout=300)
@@ -101,6 +108,22 @@ if stopped and want_lobby:
         t = re.sub(r"(?m)^(\s+)x:.*$", r"\g<1>x: 0.5", t, 1); t = re.sub(r"(?m)^(\s+)y:.*$", r"\g<1>y: 64.0", t, 1); t = re.sub(r"(?m)^(\s+)z:.*$", r"\g<1>z: 33.5", t, 1)
         wr(p, t); print("OK PrismSpawn spawn")
     wr(lobbymark, sha); print("OK lobby swap done")
+if stopped and need_npc:
+    import yaml
+    NP = {"smp": ("Skeppy", "smp"), "survival": ("Dream", "go_survival"), "lifesteal": ("Sapnap", "go_lifesteal"), "oneblock": ("jeb_", "ob"),
+          "skyblock": ("GeorgeNotFound", "island"), "bedwars": ("CaptainSparklez", "bwmenu"), "duels": ("Technoblade", "duelsmenu")}
+    TT = {"smp": "<light_purple><bold>Lendi SMP", "lifesteal": "<red><bold>Lifesteal", "oneblock": "<yellow><bold>OneBlock", "skyblock": "<aqua><bold>SkyBlock", "bedwars": "<dark_red><bold>BedWars", "duels": "<gold><bold>PvP Duels"}
+    raw = rd("/plugins/FancyNpcs/npcs.yml")
+    if raw:
+        y = yaml.safe_load(raw.decode()); npcs = y.get("npcs", y); n_ok = 0
+        for uid, d in list(npcs.items()):
+            if not isinstance(d, dict) or d.get("name") not in NP: continue
+            skin, act = NP[d["name"]]; a = {"1": {"action": "player_command", "value": act}}
+            d["skin"] = {"identifier": skin, "variant": "AUTO", "mirrorSkin": False}; d["scale"] = 1.0; d["visibility_distance"] = 200; d["turnToPlayer"] = True
+            d["actions"] = {"ANY_CLICK": dict(a), "RIGHT_CLICK": dict(a), "LEFT_CLICK": dict(a)}; d["interactionCooldown"] = 1.0
+            if d["name"] in TT: d["displayName"] = TT[d["name"]] + "<newline><yellow><bold>CLICK"
+            n_ok += 1
+        wr("/plugins/FancyNpcs/npcs.yml", yaml.safe_dump(y, sort_keys=False, allow_unicode=True)); wr(npcmark, "1"); print("OK npcs skins/actions:", n_ok)
 wr(mark, sha); print("DEPLOYED", sha)
 
 # ---- start + verify --------------------------------------------------------------
