@@ -54,7 +54,8 @@ def log(): return rd("/logs/latest.log") or ""
 def cmd(x, w=3):
     say("  >", x); M.api(M.s("/command"), "POST", {"command": x}); time.sleep(w)
 def stop():
-    st = M.state()
+    try: st = M.state()
+    except Exception as e: say("panel unreachable (%s) - assuming server offline" % str(e)[:40]); return
     if st != "offline":
         M.power("stop"); t = time.time()
         while time.time() - t < 180 and M.state() != "offline": time.sleep(4)
@@ -77,7 +78,8 @@ def off(n):
     h = bytearray(hashlib.md5(("OfflinePlayer:" + n).encode()).digest()); h[6] = (h[6] & 15) | 0x30; h[8] = (h[8] & 0x3f) | 0x80
     return str(uuid.UUID(bytes=bytes(h)))
 
-say("=== REBUILD start; state:", M.state(), "===")
+try: say("=== REBUILD start; state:", M.state(), "===")
+except Exception as e: say("=== REBUILD start; PANEL UNREACHABLE:", str(e)[:60], "- file-only stages ===")
 
 # ---------------------------------------------------------------- 0 sanity
 @stage("0-sanity")
